@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nodehop"
+version = "0.1.0"
+description = "Hand off running agent work between your machines when you close the lid."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+nodehop = "nodehop.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["nodehop*"]
