@@ -129,22 +129,25 @@ def plan(runner: Runner, cfg: Optional[Config] = None, checks: Optional[List[dic
                 _q("path", "Which project folder should NodeHop protect? (you can add more later with "
                            "`nodehop on <folder>`)", str(Path.cwd()) if _looks_like_project(Path.cwd()) else None),
                 _q("kind", "What runs in it?", "claude",
-                   [{"value": "claude", "label": "Claude Code (the agent is resumed with its conversation)"},
+                   [{"value": "claude", "label": "Claude Code (resumed with its conversation)"},
+                    {"value": "codex", "label": "Codex (resumed with its conversation)"},
                     {"value": "command", "label": "A long command, e.g. a training script"}]),
                 _q("command_line", "Which command? (e.g. .venv/bin/python train.py)", None,
                    when={"kind": "command"}),
             ],
             "command": "nodehop on {path} {command_flag}",
-            "fill": {"command_flag": {"kind=claude": "", "kind=command": "--command {command_line}"}},
+            "fill": {"command_flag": {"kind=claude": "--agent claude", "kind=codex": "--agent codex",
+                                      "kind=command": "--command {command_line}"}},
         })
 
         # 5. agents with nobody in front of them ------------------------------------------
-        unattended = "--permission-mode" in " ".join(cfg.claude_args) or cfg.unattended is not None
+        unattended = cfg.unattended is not None or "--permission-mode" in " ".join(cfg.claude_args)
         step("unattended", "Agents resumed with nobody there", unattended, lambda: {
             "why": "A resumed agent that stops on a permission prompt waits until someone answers.",
-            "questions": [_q("mode", "When NodeHop resumes Claude Code on the other machine, may it accept file "
-                                     "edits by itself?", "acceptEdits",
-                             [{"value": "acceptEdits", "label": "Yes, file edits only (recommended)"},
+            "questions": [_q("mode", "When NodeHop resumes an agent on the other machine with nobody there, may it "
+                                     "work on the project's files without asking?", "acceptEdits",
+                             [{"value": "acceptEdits", "label": "Yes, inside the project (recommended): Claude Code "
+                                                               "accepts file edits, Codex runs sandboxed to the folder"},
                               {"value": "default", "label": "No, ask as usual"}])],
             "command": "nodehop config set unattended {mode}",
         })
