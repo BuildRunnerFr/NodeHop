@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
-        python: ["3.9", "3.10", "3.13"]
+        python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -33,6 +33,17 @@ jobs:
           python -m pip install --quiet .
           nodehop --version
           nodehop --help > /dev/null
+
+  python39:
+    # Oldest supported Python (the one macOS ships), no longer offered by
+    # setup-python on current Ubuntu: run it in the official image.
+    name: Linux · Python 3.9
+    runs-on: ubuntu-latest
+    container: python:3.9-slim
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
 
   macos-system-python:
     # NodeHop must run with the Python 3.9 that ships with macOS.
