@@ -52,6 +52,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("key", nargs="?")
     s.add_argument("value", nargs="?", help="JSON (e.g. 5, true, [\"a\"]) or plain text")
 
+    s = sub.add_parser("uninstall", help="remove NodeHop from this machine (and, with --everywhere, from the paired ones)")
+    s.add_argument("--everywhere", action="store_true", help="also uninstall it on every paired machine (run on the primary)")
+    s.add_argument("--keep-key", action="store_true", help="keep NodeHop's SSH key")
+    s.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    s.add_argument("--json", action="store_true")
+
     s = sub.add_parser("discover", help="list the other machines on your Tailscale network")
     s.add_argument("--json", action="store_true")
 
@@ -445,6 +451,33 @@ def show_deploy(report: dict, cfg: Config) -> int:
     return 0 if report.get("this_to_peer") else 1
 
 
+def cmd_uninstall(args) -> int:
+    from nodehop import uninstall
+
+    runner = Runner(dry_run=args.dry_run, verbose=args.verbose)
+    cfg = doctor.load_config()
+    where = "this machine" + (f" and {', '.join(cfg.peers)}" if args.everywhere and cfg and cfg.peers else "")
+    if not (args.yes or args.dry_run):
+        if not ui.interactive():
+            raise ConfigError("pass --yes to uninstall without a terminal to confirm in")
+        print("NodeHop's background jobs, app, keys, config, backups and logs will be removed from "
+              f"{where}. Your projects, agents and their conversations stay.")
+        if not ui.confirm(f"Uninstall NodeHop from {where}?", default=False):
+            return 1
+    report = uninstall.uninstall(runner, cfg, everywhere=args.everywhere, keep_key=args.keep_key,
+                                 say=(lambda m: None) if args.json else ui.step)
+    if args.json:
+        print(json.dumps(report))
+        return 0
+    for line in report["done"]:
+        ui.ok(line)
+    if report["left"]:
+        ui.warn("left for you:")
+        for line in report["left"]:
+            print("      " + line)
+    return 0
+
+
 def cmd_config(args) -> int:
     cfg = Config.load()
     data = cfg.to_dict()
@@ -630,6 +663,8 @@ def run(argv: Optional[List[str]] = None) -> int:
         return onboard_wizard(runner)
     if args.command == "config":
         return cmd_config(args)
+    if args.command == "uninstall":
+        return cmd_uninstall(args)
     if args.command == "discover":
         peers = pairing.tailnet_peers(Runner(dry_run=args.dry_run, verbose=args.verbose))
         text = "\n".join(f"{p['name']:<28} {p['host']:<45} {p['os']:<8} {'online' if p['online'] else 'offline'}" for p in peers)
