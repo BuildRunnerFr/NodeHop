@@ -97,7 +97,7 @@ def locked(timeout: float = 120.0, role: str = "work", preempt: bool = False) ->
                 if preempt and not preempted:
                     preempted = _stop_sync_holder(owner_path)
                 if time.monotonic() > deadline:
-                    raise TimeoutError("another NodeHop operation is still running")
+                    raise TimeoutError("another NodeHop operation is still running") from None
                 time.sleep(0.2)
         try:
             owner_path.write_text(f"{os.getpid()} {role}\n")

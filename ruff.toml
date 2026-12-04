@@ -1,0 +1,11 @@
+# Lint run by CI (tests.yml). NodeHop supports Python 3.9: keep typing.List/Optional
+# annotations as they are (no pyupgrade rules).
+target-version = "py39"
+line-length = 120
+
+[lint]
+select = ["E4", "E7", "E9", "F", "W", "B"]
+ignore = [
+    "E731",  # a lambda bound to a name is fine for short helpers
+    "E741",  # single-letter names such as `l` are kept as written
+]
