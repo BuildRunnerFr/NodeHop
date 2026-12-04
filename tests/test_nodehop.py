@@ -839,6 +839,68 @@ class CodexTests(Base):
         self.assertNotIn("tool:codex", ids)  # not needed, not nagged about
 
 
+class UninstallTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.home = self.tmp / "home"
+        (self.home / ".ssh").mkdir(parents=True)
+        (self.home / "Library" / "LaunchAgents").mkdir(parents=True)
+        for label in ("dev.nodehop.sync", "dev.nodehop.tmux"):
+            (self.home / "Library" / "LaunchAgents" / f"{label}.plist").write_text("x")
+        (self.home / "Library" / "LaunchAgents" / "com.other.plist").write_text("x")
+        (self.home / ".sleep").write_text("#!/bin/sh\necho mine\n" + hooks.BEGIN + "\nnodehop on-sleep\n" + hooks.END + "\n")
+        (self.home / ".wakeup").write_text("#!/bin/sh\n" + hooks.BEGIN + "\nnodehop on-wake\n" + hooks.END + "\n")
+        (self.home / "Applications" / "NodeHop.app").mkdir(parents=True)
+        (self.home / ".ssh" / "authorized_keys").write_text(
+            "ssh-rsa MINE me@laptop\nrestrict ssh-ed25519 K nodehop-peer:macbook\n")
+        self.cfg.ssh_key = str(self.home / ".ssh" / "nodehop_ed25519")
+        (self.home / ".ssh" / "nodehop_ed25519").write_text("k")
+        (self.home / ".ssh" / "nodehop_ed25519.pub").write_text("k")
+        self.cfg.save()
+        patch = mock.patch.object(Path, "home", return_value=self.home)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def run_it(self, **kw):
+        from nodehop import uninstall
+
+        with mock.patch("shutil.which", return_value=None):
+            return uninstall.uninstall(self.runner, self.cfg, system="macos", say=lambda m: None, **kw)
+
+    def test_removes_what_nodehop_added_and_nothing_else(self):
+        report = self.run_it()
+        la = self.home / "Library" / "LaunchAgents"
+        self.assertEqual([p.name for p in la.iterdir()], ["com.other.plist"])
+        self.assertEqual((self.home / ".sleep").read_text(), "#!/bin/sh\necho mine\n")  # the person's line stays
+        self.assertFalse((self.home / ".wakeup").exists())  # NodeHop had created it
+        self.assertFalse((self.home / "Applications" / "NodeHop.app").exists())
+        self.assertEqual((self.home / ".ssh" / "authorized_keys").read_text(), "ssh-rsa MINE me@laptop\n")
+        self.assertFalse((self.home / ".ssh" / "nodehop_ed25519").exists())
+        self.assertFalse((self.tmp / "nh").exists())  # config, state, backups, logs
+        self.assertTrue(self.proj.exists())  # projects are never touched
+        self.assertTrue(self.runner.find(["tmux", "kill-server"]) or self.runner.find(["tmux", "-L"]))
+        self.assertTrue(any("bootout" in c for c in [" ".join(c) for c in self.runner.find(["launchctl"])]))
+        self.assertTrue(report["done"])
+
+    def test_everywhere_uninstalls_peers_first_and_can_keep_the_key(self):
+        self.run_it(everywhere=True, keep_key=True)
+        first_ssh = next(i for i, c in enumerate(self.runner.calls) if c[0] == "ssh")
+        self.assertIn("nodehop uninstall --yes --json", self.runner.calls[first_ssh][-1])
+        kill = next(i for i, c in enumerate(self.runner.calls) if "kill-server" in c)
+        self.assertLess(first_ssh, kill)
+        self.assertTrue((self.home / ".ssh" / "nodehop_ed25519").exists())
+
+    def test_dry_run_changes_nothing(self):
+        self.runner.dry_run = True
+        self.run_it()
+        self.assertTrue((self.home / "Applications" / "NodeHop.app").exists())
+        self.assertTrue((self.tmp / "nh").exists())
+
+    def test_needs_confirmation_without_a_terminal(self):
+        self.assertEqual(cli.main(["uninstall"]), 1)
+        self.assertTrue((self.tmp / "nh").exists())
+
+
 class IconTests(unittest.TestCase):
     def test_png_is_valid(self):
         from nodehop.icon import write_png
