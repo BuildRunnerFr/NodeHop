@@ -5,7 +5,8 @@
 <h1 align="center">NodeHop</h1>
 
 <p align="center">
-  <b>Close your laptop. Your agents keep working.</b>
+  <b>Close your laptop. Your agents keep working.</b><br>
+  <sub>Hands Claude Code and Codex sessions from your laptop to an always-on Mac or Linux box, and back.</sub>
 </p>
 
 <p align="center">
@@ -53,6 +54,26 @@ same way, resuming from their last checkpoint at the other machine's pace.
   Mac or a Linux box, with or without a screen.
 - **Paths may differ** — different user names and folders on each machine.
 - **Zero dependencies** — Python 3.9+ standard library, `ssh`, `rsync`, `tmux`.
+
+## Before you start
+
+NodeHop does almost everything itself. You only prepare three things, once,
+on **both machines**:
+
+1. **Your agent, installed and signed in.** NodeHop is built for Claude Code
+   first, and Codex works the same way: use either, or both. Install it on each
+   machine, sign in with your account, and open it once (`claude`, then its
+   first screens). NodeHop never moves your login from one machine to the other.
+2. **SSH on the always-on machine.** macOS: System Settings › General › Sharing ›
+   Remote Login. Linux: `sudo apt install -y openssh-server`. The laptop needs no
+   SSH server. When asked, you type that machine's password once into
+   `ssh-copy-id`.
+3. **[Tailscale](https://tailscale.com) on both machines**, signed in to the
+   same account, so they find each other at home and away (recommended; a
+   local network works too).
+
+That's all. Installing NodeHop on the other machine, pairing both machines and
+hooking into sleep and wake are done for you.
 
 ## Get started
 
@@ -157,7 +178,13 @@ changes it. The useful ones:
 ## FAQ
 
 **Does the other machine need an agent to be set up?** No. The agent on your
-laptop installs and configures NodeHop over there through SSH.
+laptop installs and configures NodeHop over there through SSH. Claude Code (or
+Codex) must simply be installed and signed in there too, since that machine
+runs your agent while the laptop sleeps.
+
+**Does it work on battery?** Yes. Closing the lid hands off on battery as on
+power: NodeHop finishes before macOS goes to sleep (a few seconds, within a
+22-second budget).
 
 **What does NodeHop do with my passwords?** Nothing: it never asks for, types or
 stores one, and agents' logins never leave their machine. It uses its own SSH
@@ -176,7 +203,8 @@ last complete copy (at most `presync_seconds` old).
 made identical to the sender's. If two agents ever worked in parallel, NodeHop
 asks you which version to keep and saves the other.
 
-**Which agents?** Claude Code and Codex, each with its conversation; anything
+**Which agents?** Claude Code (the main target) and Codex, each with its
+conversation, as long as it is signed in on both machines; anything
 else as a plain command (`nodehop on --command "…"`), restarted on the other
 machine. Adding another agent is one module: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
