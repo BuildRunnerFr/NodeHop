@@ -606,6 +606,17 @@ class CommandModuleTests(Base):
         self.assertEqual(self.runner.ctrl_c["nh-app"], 1)  # never a second Ctrl-C (it would abort the save)
         self.assertEqual(len(self.runner.find(["tmux", "kill-session"])), 1)
 
+    def test_stop_returns_as_soon_as_the_session_ends(self):
+        # Linux: the Ctrl-C also ends the wrapping shell, so the whole session goes away.
+        self.runner.sessions.add("nh-app")
+        self.runner.pane = "[train] step 100"
+        self.runner.quits_after = 1
+        sleeps = []
+        self.runner.sleep = sleeps.append
+        self.hop().stop("app")
+        self.assertLessEqual(sum(sleeps), 1.0)  # no 45 s grace wait
+        self.assertEqual(self.runner.find(["tmux", "kill-session"]), [])
+
     def test_command_travels_and_finished_jobs_stay_finished(self):
         mini = self.hop("macmini")
         self.cfg.projects["app"].command = None

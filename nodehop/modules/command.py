@@ -46,6 +46,9 @@ class CommandModule(Module):
 
     def is_busy(self, project: Project) -> bool:
         # Busy while the command itself runs (not just the pane that shows its last words).
+        # A session that is gone is not busy: on Linux, the Ctrl-C also ends the wrapping shell.
+        if not self.is_running(project):
+            return False
         return "[nodehop] command finished" not in self.screen(project)
 
     def stop(self, project: Project, attempts: int = 1, interval: float = 0.5, grace_seconds: float = 0.0) -> bool:
@@ -55,10 +58,12 @@ class CommandModule(Module):
         if self.is_busy(project):
             self.runner.run(tmux("send-keys", "-t", f"{target}:", "C-c"), check=False)
             waited = 0.0
-            while waited < self.stop_grace and not self.runner.dry_run and self.is_busy(project):
+            while waited < self.stop_grace and not self.runner.dry_run and self.is_running(project) \
+                    and self.is_busy(project):
                 self.runner.sleep(0.5)
                 waited += 0.5
-        self.runner.run(tmux("kill-session", "-t", target), check=False)
+        if self.is_running(project):
+            self.runner.run(tmux("kill-session", "-t", target), check=False)
         self.runner.log(f"{project.name}: stopped")
         return True
 
