@@ -30,7 +30,7 @@ read it before changing the relay.
 ## Pull requests
 
 - One topic per pull request, with tests.
-- Run the test suite; CI runs it on macOS and Linux, Python 3.9 and 3.12.
+- Run the test suite; CI runs it on macOS and Linux (Python 3.10 and 3.13) and with macOS's own Python 3.9.
 - Describe how you checked it on real machines when it touches sleep, SSH,
   tmux or the agent itself: those paths cannot be fully faked.
 - Do not commit personal context (host names, user names, keys, logs): keep it
