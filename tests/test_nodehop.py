@@ -1244,7 +1244,10 @@ class PullTests(Base):
 
 class PlatformTests(Base):
     def test_server_gets_the_fallback_watcher(self):
-        with mock.patch.object(Path, "home", return_value=self.tmp):
+        with mock.patch.object(Path, "home", return_value=self.tmp), mock.patch.object(hooks, "_lingering", return_value=True):
+            _, already = hooks.install("/x/nodehop", False, ["$HOME/.local/bin"], system="linux")
+        self.assertFalse(any("enable-linger" in t for t in already))  # nothing to ask when already on
+        with mock.patch.object(Path, "home", return_value=self.tmp), mock.patch.object(hooks, "_lingering", return_value=False):
             written, todo = hooks.install("/x/nodehop", False, ["$HOME/.local/bin"], system="linux")
         unit = (self.tmp / ".config/systemd/user/nodehop-watch.service").read_text()
         self.assertIn("ExecStart=/x/nodehop watch", unit)
