@@ -25,8 +25,10 @@ PyTorch training job.
   likes; Claude Code session files are moved and their `cwd` rewritten.
 - **The laptop needs no SSH server**: it pushes work at sleep and pulls it back
   at wake-up; only the always-on machine accepts connections.
-- **Linux support** (primary or server): systemd sleep hook and timers, agents
-  kept alive in a systemd user scope, headless setup instructions.
+- **Linux servers**: the always-on machine can be a Linux box, headless
+  included (agents kept alive in a systemd user scope, fallback watcher as a
+  systemd user service). A Linux primary works too (systemd sleep hook) but is
+  less tested.
 - **Opt-in per project**: `nodehop on` / `nodehop off`.
 - **Fallback**: the laptop sends a heartbeat every 30 s and a copy every 5 min;
   if it goes silent without going to sleep, the server resumes the work in

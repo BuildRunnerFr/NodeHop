@@ -48,6 +48,8 @@ same way, resuming from their last checkpoint at the other machine's pace.
   the work in progress after 2 minutes.
 - **You decide conflicts** — if two agents worked in parallel, a native window
   shows what each one did and lets you pick (the other version is kept).
+- **A Mac mini or a Linux server takes over** — the always-on machine can be a
+  Mac or a Linux box, with or without a screen.
 - **Paths may differ** — different user names and folders on each machine.
 - **Zero dependencies** — Python 3.9+ standard library, `ssh`, `rsync`, `tmux`.
 
@@ -122,15 +124,17 @@ message only if it was in the middle of something; an idle one is just reopened.
 
 ## Requirements
 
-- **macOS or Linux** on both machines, Python 3.9+, `rsync`, `tmux`, and Claude
-  Code installed and logged in.
-- **An SSH server on the always-on machine** (Remote Login on macOS). A headless
-  machine works: see [AGENT_SETUP.md](AGENT_SETUP.md). On a Mac server, keep a
-  user session open (automatic login), so agents can use the login keychain.
+| | The machine you work on (primary) | The always-on machine (server) |
+| --- | --- | --- |
+| System | a Mac, usually a laptop | a Mac (e.g. a Mac mini) or a Linux server, headless is fine |
+| Needs | Python 3.9+ (the system one works), `rsync`, `tmux`, Claude Code logged in | the same, plus an SSH server (Remote Login on macOS; `openssh-server` on Linux) |
+| Notes | [SleepWatcher](https://www.bernhard-baehr.de/), installed for you by `nodehop onboard` | Mac: keep a user session open (automatic login) so agents can read the login keychain. Linux: `loginctl enable-linger` so agents keep running with nobody logged in |
+
 - **[Tailscale](https://tailscale.com)** recommended, so it also works away
   from home.
-- **On a macOS laptop**: [SleepWatcher](https://www.bernhard-baehr.de/)
-  (installed for you by `nodehop onboard`). On a Linux laptop: systemd.
+
+A Linux machine can also be the primary (a systemd sleep hook replaces
+SleepWatcher), but that setup is less tested.
 
 ## Configuration
 
