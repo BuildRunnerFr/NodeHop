@@ -75,6 +75,7 @@ nodehop watch (server): no heartbeat for failover_minutes (2) → resume, from t
 | `nodehop/deploy.py` | install + set up + pair the other machine over SSH |
 | `nodehop/onboard.py` | guided setup as a sequence of steps (questions + command) |
 | `nodehop/doctor.py` | checks with a status and a fix |
+| `nodehop/uninstall.py` | removes everything NodeHop added, on the paired machines first with `--everywhere` |
 | `nodehop/hooks.py`, `nodehop/system.py` | background jobs and macOS/Linux differences |
 | `nodehop/gui.py`, `nodehop/icon.py`, `nodehop/ui.py` | desktop notification + conflict window, logo, terminal UI |
 | `tests/test_nodehop.py` | unittest suite with a `FakeRunner` (no network, no tmux, no GUI) |

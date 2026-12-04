@@ -50,6 +50,9 @@ PyTorch training job.
   starts resumed Claude Code sessions in auto mode, so a permission prompt no
   longer stalls the work; `remote_control` shows NodeHop's sessions in the Claude
   app to follow and answer them from anywhere.
+- `nodehop uninstall [--everywhere]`: removes everything NodeHop added (jobs,
+  app, keys, config, backups, logs, the program), on the paired machines too;
+  projects, agents and conversations stay.
 - `nodehop config get|set`, `install-hooks --apply`.
 - SSH servers on a port other than 22: `nodehop deploy user@host:port`.
 
