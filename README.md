@@ -147,7 +147,9 @@ changes it. The useful ones:
 | `presync_seconds` | `300` | how often active projects are copied to the server |
 | `failover_minutes` | `2` | server: resume the laptop's work after this much silence (`0` = off) |
 | `sleep_budget_seconds` | `22` | time allowed to hand off when the lid closes |
-| `unattended` | unset | `acceptEdits`: a resumed Claude Code may edit files with nobody there |
+| `unattended` | unset (asked) | how a resumed agent handles permission prompts with nobody there: `auto` (Claude Code's auto mode; Codex sandboxed to the project), `acceptEdits`, or `default` |
+| `remote_control` | `false` | show NodeHop's Claude Code sessions in the Claude app, to follow and answer them from anywhere |
+| `backups_keep` | `5` | versions set aside after a fallback or conflict, kept per project |
 | `excludes` | `node_modules`, `.venv`, … | never copied (rebuild them on each machine) |
 | `workspace` | unset | where received projects go (unset: same place relative to the home folder) |
 | `claude_args` / `codex_args` | `[]` | extra flags for Claude Code / Codex (e.g. `["-c", "model=\"…\""]`) |
@@ -158,7 +160,13 @@ changes it. The useful ones:
 laptop installs and configures NodeHop over there through SSH.
 
 **What does NodeHop do with my passwords?** Nothing: it never asks for, types or
-stores one. It uses its own SSH key; see [SECURITY.md](SECURITY.md).
+stores one, and agents' logins never leave their machine. It uses its own SSH
+key, restricted on the server; see [SECURITY.md](SECURITY.md).
+
+**What if the resumed agent needs a permission with nobody there?** Set
+`unattended` to `auto` (the onboarding suggests it): Claude Code's auto mode
+decides by itself, so work does not stall. With `remote_control` on, you can
+also follow and answer it from the Claude app.
 
 **My network is slow; will a big checkpoint make me lose work?** A transfer cut
 by sleep changes nothing on the other side, and the server resumes from the
