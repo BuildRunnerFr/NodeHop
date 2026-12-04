@@ -41,6 +41,11 @@ PyTorch training job.
   `nodehop.train` helpers (clean stop on Ctrl-C, atomic checkpoints, a batch
   plan that fits each machine's memory with gradient accumulation). Example:
   [examples/train_relay.py](examples/train_relay.py).
+- **Codex**: Codex CLI sessions travel like Claude Code's (`nodehop on --agent
+  codex`): only this project's rollout files are sent, placed in the same dated
+  folder on the other machine with their paths rewritten; folder trust is
+  carried over; `doctor` checks that Codex is installed and signed in where a
+  project needs it. `unattended` covers both agents.
 - `nodehop config get|set`, `install-hooks --apply`.
 - SSH servers on a port other than 22: `nodehop deploy user@host:port`.
 

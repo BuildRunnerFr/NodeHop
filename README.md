@@ -19,9 +19,9 @@
 ---
 
 NodeHop hands running work from your laptop to an always-on machine, and back.
-Close the lid while Claude Code is in the middle of a task: the session is
-stopped, copied to your Mac mini or Linux box, and resumed there with the same
-conversation. Open the lid: your laptop takes it back. Training jobs work the
+Close the lid while Claude Code or Codex is in the middle of a task: the
+session is stopped, copied to your Mac mini or Linux box, and resumed there with
+the same conversation. Open the lid: your laptop takes it back. Training jobs work the
 same way, resuming from their last checkpoint at the other machine's pace.
 
 ```
@@ -36,8 +36,9 @@ same way, resuming from their last checkpoint at the other machine's pace.
 
 ## Highlights
 
-- **Your agents never stop** — Claude Code sessions (conversation included) and
-  long commands such as training jobs move between machines and resume.
+- **Your agents never stop** — Claude Code and Codex sessions (conversation
+  included) and long commands such as training jobs move between machines and
+  resume.
 - **Set up by an agent, from one machine** — it asks you a few questions and
   installs NodeHop on the other machine over SSH. No agent needed over there.
 - **The laptop needs no SSH server** — it pushes work when it sleeps and pulls it
@@ -78,8 +79,8 @@ nodehop onboard          # the same questions, with arrow-key menus
 
 ```sh
 cd ~/code/my-app
-nodehop on               # protect this project (nodehop off to stop)
-nodehop start my-app     # run Claude Code for it, inside NodeHop's tmux
+nodehop on               # protect this project (Claude Code; --agent codex for Codex)
+nodehop start my-app     # run its agent, inside NodeHop's tmux
 nodehop attach my-app    # open its terminal (detach: Ctrl-b d)
 nodehop status           # where each project runs right now
 ```
@@ -127,7 +128,7 @@ message only if it was in the middle of something; an idle one is just reopened.
 | | The machine you work on (primary) | The always-on machine (server) |
 | --- | --- | --- |
 | System | a Mac, usually a laptop | a Mac (e.g. a Mac mini) or a Linux server, headless is fine |
-| Needs | Python 3.9+ (the system one works), `rsync`, `tmux`, Claude Code logged in | the same, plus an SSH server (Remote Login on macOS; `openssh-server` on Linux) |
+| Needs | Python 3.9+ (the system one works), `rsync`, `tmux`, and your agent (Claude Code and/or Codex) signed in | the same, plus an SSH server (Remote Login on macOS; `openssh-server` on Linux) |
 | Notes | [SleepWatcher](https://www.bernhard-baehr.de/), installed for you by `nodehop onboard` | Mac: keep a user session open (automatic login) so agents can read the login keychain. Linux: `loginctl enable-linger` so agents keep running with nobody logged in |
 
 - **[Tailscale](https://tailscale.com)** recommended, so it also works away
@@ -149,7 +150,7 @@ changes it. The useful ones:
 | `unattended` | unset | `acceptEdits`: a resumed Claude Code may edit files with nobody there |
 | `excludes` | `node_modules`, `.venv`, … | never copied (rebuild them on each machine) |
 | `workspace` | unset | where received projects go (unset: same place relative to the home folder) |
-| `claude_args` | `[]` | extra flags for Claude Code |
+| `claude_args` / `codex_args` | `[]` | extra flags for Claude Code / Codex (e.g. `["-c", "model=\"…\""]`) |
 
 ## FAQ
 
@@ -167,9 +168,13 @@ last complete copy (at most `presync_seconds` old).
 made identical to the sender's. If two agents ever worked in parallel, NodeHop
 asks you which version to keep and saves the other.
 
-**Does it rely on Claude Code internals?** Yes: the session files under
-`~/.claude/projects` are not a public API and may change. NodeHop keeps that in
-one module.
+**Which agents?** Claude Code and Codex, each with its conversation; anything
+else as a plain command (`nodehop on --command "…"`), restarted on the other
+machine. Adding another agent is one module: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**Does it rely on agents' internals?** Yes: session files (`~/.claude/projects`,
+`~/.codex/sessions`) are not public APIs and may change. NodeHop keeps each
+agent's details in its own module.
 
 ## Contributing
 

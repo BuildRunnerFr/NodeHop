@@ -36,8 +36,18 @@ read it before changing the relay.
 - Do not commit personal context (host names, user names, keys, logs): keep it
   in `CLAUDE.local.md`, which git ignores.
 
+## Adding an agent
+
+Each agent is a `Module` subclass in `nodehop/modules/` (see `claude_code.py`
+and `codex.py`): where its sessions live and which ones belong to a project
+(`snapshot`, `payload`), how to put them in place on the other machine with the
+paths rewritten (`accept_payload`), how to resume one (`command`), and how to
+tell from its terminal that it is working (`is_busy`). Register it in
+`nodehop/modules/__init__.py` (and in `AGENTS` for `nodehop on --agent`), add
+`FakeRunner` tests, and check a real round trip between two machines.
+
 ## Ideas welcome
 
-- A module for another kind of work (another agent, a notebook, a simulation).
+- More agents (Gemini CLI, Aider, …), a notebook, a simulation.
 - Sending the newest checkpoint first, and lighter checkpoints on slow links.
 - More than two machines.
