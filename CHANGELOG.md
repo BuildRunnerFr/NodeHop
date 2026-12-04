@@ -46,6 +46,10 @@ PyTorch training job.
   folder on the other machine with their paths rewritten; folder trust is
   carried over; `doctor` checks that Codex is installed and signed in where a
   project needs it. `unattended` covers both agents.
+- **Unattended agents**: `unattended` = `auto` (recommended by the onboarding)
+  starts resumed Claude Code sessions in auto mode, so a permission prompt no
+  longer stalls the work; `remote_control` shows NodeHop's sessions in the Claude
+  app to follow and answer them from anywhere.
 - `nodehop config get|set`, `install-hooks --apply`.
 - SSH servers on a port other than 22: `nodehop deploy user@host:port`.
 
@@ -57,6 +61,13 @@ PyTorch training job.
 - The sleep handoff has a time budget; past it, the server resumes from its last
   complete copy.
 - Transfers are all-or-nothing (`--delay-updates --delete-after`).
+
+### Security
+
+- The primary's key is authorized on the server with `restrict` (no forwarding,
+  no terminal, no `~/.ssh/rc`).
+- Backups are pruned (`backups_keep`, 5 per project).
+- SECURITY.md describes what travels, what never does, and the trade-offs.
 
 ### Fixed
 
