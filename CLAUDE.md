@@ -1,93 +1,128 @@
-# NodeHop — contexte du projet pour les agents IA
+# NodeHop — guide for AI agents working on this repository
 
-## En une phrase
-NodeHop passe le relais du travail en cours (d'abord des sessions Claude Code) d'une machine à l'autre : quand le capot du MacBook se ferme, l'agent est arrêté, copié sur le Mac mini et repris là-bas avec la même conversation. Quand le MacBook revient, le travail lui est rendu.
+> **Asked to install or configure NodeHop rather than develop it?** This file is
+> not for you: follow [AGENT_SETUP.md](AGENT_SETUP.md).
 
-## Pourquoi
-L'auteur travaille avec des agents Claude Code (abonnement, modèle dans le cloud) sur un MacBook Pro M5 Pro. Pendant un hackathon, en fermant le MacBook pour rentrer, tout s'est arrêté. Il veut garder la puissance du MacBook quand il l'utilise, et que le Mac mini (toujours allumé à la maison) prenne le relais automatiquement sinon, puis rende la main. Image retenue : une course de relais entre un cheval rapide (MacBook) et un plus lent (Mac mini), qui reprend là où l'autre s'est arrêté sans tout refaire.
+## What it is
 
-Projet open source (licence MIT), dépôt privé pour l'instant : `BuildRunnerFr/NodeHop`. Nom choisi après vérification (Handoff, LidOff, HopNest, Swifter étaient pris ou ambigus).
+NodeHop hands running work (Claude Code sessions, long commands such as
+training jobs) from one machine to another. When the laptop (the *primary*)
+goes to sleep, its agents are stopped, copied to an always-on *server*, and
+resumed there with the same conversation; when the laptop wakes up, it takes
+the work back. macOS and Linux, any mix. Python 3.9+, standard library only.
 
-## Décisions prises
-- **Passage de relais, pas migration à chaud.** On n'essaie pas de déplacer un processus vivant : on arrête, on copie l'état, on relance de l'autre côté.
-- **Python 3.9+, bibliothèque standard uniquement.** Aucune dépendance. Outils système requis : `ssh`, `rsync`, `tmux`, `claude`.
-- **Un seul outil installé sur chaque machine**, avec sa propre config. Une machine est `primary` (le MacBook) ; les autres reçoivent le travail.
-- **Agents lancés dans tmux** (session `nh-<projet>`) pour pouvoir les arrêter proprement (Ctrl-C ×2 puis kill) et s'y rattacher depuis n'importe où.
-- **Transport : SSH + rsync** (Tailscale recommandé). SSH **sans mot de passe** obligatoire (clé ou Tailscale SSH) : NodeHop ne gère jamais de mot de passe.
-- **Même chemin absolu des projets sur toutes les machines** (Claude Code lie les sessions au chemin). Pas de remappage de chemins pour l'instant.
-- **Architecture en modules** : un cœur commun (machines, propriétaire de chaque projet, transfert) + un module par type de tâche. Seul `claude-code` existe.
-- **Pré-synchronisation toutes les 5 min** depuis le primary, car macOS laisse peu de temps au script de mise en veille.
-- **Retour automatique** : la machine secondaire lance `nodehop watch`, sonde l'origine et lui rend le travail après `confirm_polls` réponses consécutives (anti-rebond).
+## Design decisions (keep them unless there is a strong reason)
 
-## Flux
+- **Handoff, not live migration**: stop → copy state → restart on the other side.
+- **Only the primary opens connections.** It pushes work at sleep and pulls it
+  back at wake-up, so it needs no SSH server and authorizes no key. Only the
+  server runs an SSH server.
+- **Standard library only**, Python 3.9 compatible (no `match`, no `X | Y`
+  outside annotations). System tools: `ssh`, `rsync`, `tmux`, the agent.
+- **No passwords, ever.** NodeHop has its own SSH key (`~/.ssh/nodehop_ed25519`);
+  the person types a password only into `ssh-copy-id`, once.
+- **Paths may differ between machines.** Before copying, the sender asks the
+  receiver where it keeps the project (`nodehop prepare`). Claude Code session
+  files go through an inbox, then `receive` copies them under the local encoded
+  path and rewrites values stored under `cwd` keys only (never message content:
+  some blocks are signed).
+- **Agents run in NodeHop's own tmux server** (`tmux -L nodehop`). On macOS it
+  is started by a LaunchAgent in the graphical session, because processes
+  started over SSH cannot read the login keychain (Claude Code then reports
+  "Not logged in"). On Linux, sessions start in a `systemd-run --user --scope`.
+- **Opt-in per project** (`nodehop on` / `off`): only active projects are
+  pre-synced, handed off and covered by the fallback.
+- **Transfers are all-or-nothing**: `rsync --delay-updates --delete-after`. A cut
+  transfer must never damage the copy already on the other side.
+- **The person decides conflicts.** If both agents kept working in parallel,
+  NodeHop pauses the server's and asks (window or `nodehop resolve`).
+
+## Flows
+
 ```
-capot fermé → SleepWatcher → nodehop on-sleep (sur le primary)
-  pour chaque projet possédé ici :
-    1. module.stop()       arrête l'agent dans tmux
-    2. module.snapshot()   trouve la session Claude (id + dossier)
-    3. rsync projet (--delete, excludes) + dossier de session Claude
-    4. ssh cible "nodehop receive <projet> --from <moi> --meta <json>"
-         → la cible note qu'elle est propriétaire et relance
-           `claude --resume <id> "<resume_prompt>"` dans tmux (si l'agent tournait)
-    5. état local : owner = cible, origin = moi
-  en cas d'échec : on garde la propriété, et on relance en local (sauf veille)
+lid closes → SleepWatcher (macOS) / systemd system-sleep (Linux) → nodehop on-sleep
+  for each active project owned here (budget: sleep_budget_seconds, ~22 s):
+    stop agent (Claude Code: Ctrl-C until it quits; command: one Ctrl-C, wait for its checkpoint)
+    nodehop prepare (remote) → where the project lives there + inbox
+    rsync project + session payload (all-or-nothing)
+    nodehop receive (remote) → put session in place, resume (prompt only if it was working)
+  too slow → the server resumes from its last complete pre-sync copy instead
 
-Mac mini : nodehop watch (launchd, KeepAlive)
-  toutes les poll_seconds : l'origine répond à `nodehop ping` ?
-  après confirm_polls succès d'affilée → handoff inverse vers l'origine
+lid opens → nodehop on-wake (retries ~2 min) and every `nodehop sync` (30 s):
+  reconcile: did the server take over while we were silent?
+     our agent is dead → server's version comes back (ours kept in backups/)
+     our agent is alive → conflict: pause the server's agent, ask the person
+  pull back what left at sleep: release (remote) → rsync back → released (remote)
+
+nodehop sync (primary, every 30 s): heartbeat; full copy every presync_seconds (300)
+nodehop watch (server): no heartbeat for failover_minutes (2) → resume, from the
+  last copy, the projects whose agent was working
 ```
 
-## Carte du code
-| Fichier | Rôle |
+## Code map
+
+| File | Role |
 | --- | --- |
-| `nodehop/cli.py` | argparse ; toutes les commandes (`init`, `peer`, `project`, `status`, `start`, `attach`, `stop`, `handoff`, `pull`, `sync`, `watch`, `on-sleep`, `on-wake`, `install-hooks`, `ping`, `receive` caché) ; option `-n/--dry-run` |
-| `nodehop/config.py` | dataclasses `Config`, `Peer`, `Project` ; JSON dans `~/.config/nodehop/config.json` (`NODEHOP_HOME` le remplace, utilisé par les tests) |
-| `nodehop/state.py` | `state.json` : propriétaire / origine / session par projet ; verrou `fcntl` pour éviter deux relais simultanés |
-| `nodehop/runner.py` | wrapper `subprocess` : journal, dry-run, `sleep` injectable ; `CommandError` |
-| `nodehop/transport.py` | `SSHTransport` : `remote()`, `nodehop()`, `is_up()`, `push_dir()` (rsync). Préfixe un PATH Homebrew car les shells SSH non interactifs ne l'ont pas |
-| `nodehop/core.py` | classe `NodeHop` : `handoff`, `receive`, `pull`, `sync`, `on_sleep`, `on_wake`, `watch_tick`/`watch`, `status` |
-| `nodehop/modules/base.py` | classe `Module` + cycle de vie tmux partagé |
-| `nodehop/modules/claude_code.py` | trouve `~/.claude/projects/<chemin encodé>/<id>.jsonl` (chemin encodé = tout caractère non alphanumérique → `-`), avec repli en lisant le champ `cwd` des fichiers de session ; construit la commande `claude --resume` |
-| `nodehop/hooks.py` | macOS : bloc balisé dans `~/.sleep` / `~/.wakeup` (SleepWatcher), LaunchAgents `dev.nodehop.sync` (primary) et `dev.nodehop.watch` (autres) |
-| `tests/test_nodehop.py` | 16 tests unittest avec un `FakeRunner` (simule tmux, ssh, rsync) : aucun réseau requis |
+| `nodehop/cli.py` | argparse, every command, output formatting |
+| `nodehop/core.py` | `NodeHop`: handoff, prepare/receive, pull/release, sync/heartbeat, fallback, reconcile/resolve |
+| `nodehop/config.py` | `Config`, `Peer`, `Project` (JSON in `~/.config/nodehop/config.json`, `NODEHOP_HOME` overrides) |
+| `nodehop/state.py` | `state.json` (owner/origin per project) with read-modify-write under a lock; the process lock (a sleep handoff preempts a running sync) |
+| `nodehop/runner.py` | every system command goes through `Runner.run` (logging, dry-run, tests) |
+| `nodehop/transport.py` | SSH and rsync; quoting safe for zsh on the remote side |
+| `nodehop/modules/` | one module per kind of work: `claude_code.py` (session files, busy detection from the tmux screen, progress), `command.py` (any long command) |
+| `nodehop/train.py` | helpers for training scripts: clean stop, atomic checkpoints, `batch_plan`, progress |
+| `nodehop/pairing.py` | key, tokens, `authorized_keys`, Tailscale discovery |
+| `nodehop/deploy.py` | install + set up + pair the other machine over SSH |
+| `nodehop/onboard.py` | guided setup as a sequence of steps (questions + command) |
+| `nodehop/doctor.py` | checks with a status and a fix |
+| `nodehop/hooks.py`, `nodehop/system.py` | background jobs and macOS/Linux differences |
+| `nodehop/gui.py`, `nodehop/icon.py`, `nodehop/ui.py` | desktop notification + conflict window, logo, terminal UI |
+| `tests/test_nodehop.py` | unittest suite with a `FakeRunner` (no network, no tmux, no GUI) |
 
-Lancer les tests : `python3 -m unittest discover -s tests -v`
+## Working on it
 
-## Config utile (`config.json`)
-`excludes` (node_modules, .venv…), `claude_args` (ex. `["--permission-mode", "acceptEdits"]` pour qu'un agent repris sans personne ne bloque pas sur une permission), `resume_prompt`, `poll_seconds` (30), `confirm_polls` (2), `extra_path`, `claude_bin`.
+```sh
+python3 -m unittest discover -s tests -v
+```
 
-## Matériel et réseau de l'auteur
-- MacBook Pro (M5 Pro) = primary ; Mac mini à la maison = secondaire.
-- Accès SSH au Mac mini : par clé ou Tailscale SSH. Ne jamais stocker ni demander de mot de passe : configurer une clé (`ssh-copy-id`) ou Tailscale SSH.
-- Le retour (`watch`, `pull`) exige aussi que le Mac mini puisse se connecter en SSH au MacBook.
+- Every system command goes through `Runner.run`; pass `mutating=False` for a
+  read-only probe (it still runs in dry-run).
+- Every state change goes through `NodeHop._record` (respects dry-run).
+- A new kind of work = a `Module` subclass registered in
+  `nodehop/modules/__init__.py`, with `FakeRunner` tests.
+- Tests must not open windows: `nodehop.core.gui` is mocked in `Base`.
+- Keep user-facing text in English; the CLI offers `--json` wherever an agent
+  may need to read the result.
+- Personal context (your machines, accounts, test journal) belongs in
+  `CLAUDE.local.md`, which git ignores.
 
-## État actuel (v0.1)
-- Code écrit et tests unitaires verts, **jamais exécuté sur de vrais Mac** (développé dans un conteneur Linux sans SSH).
-- Prochaine étape : test manuel sur un projet jetable (`~/code/nodehop-test`) : `nodehop -n handoff`, puis vrai `handoff`, `attach` sur le Mac mini, puis `pull`. Les hooks du capot seulement quand le manuel marche. Les étapes détaillées sont dans le README.
+## Lessons learned the hard way
 
-## Points à vérifier en priorité sur macOS
-1. Le `rsync` de macOS récents est `openrsync` : vérifier `-az --delete --exclude -e`. Les chemins avec espaces ne sont pas protégés côté distant.
-2. SleepWatcher : combien de temps macOS attend `~/.sleep`, et le Wi-Fi est-il encore actif ? Sinon, s'appuyer sur la pré-synchro et un handoff manuel.
-3. `claude --resume <id> "<prompt>"` ouvre bien une session interactive qui continue ; le format de `~/.claude/projects` n'est pas une API publique et peut changer.
-4. Arrêt dans tmux : deux Ctrl-C suffisent-ils pour quitter Claude Code proprement avant le `kill-session` ?
-5. Une connexion SSH non interactive trouve-t-elle `nodehop`, `tmux` et `claude` (installés via pipx/Homebrew/`~/.local/bin`) ?
+- macOS gives the sleep hook about 30 s, and the network may be slow (Tailscale
+  over the internet): never assume a big transfer fits.
+- `rsync --delete` removes the old files first: a cut transfer then leaves
+  nothing usable. Hence `--delay-updates --delete-after`.
+- Several NodeHop processes write `state.json` (sync, on-wake, commands over
+  SSH): always read-modify-write under the lock.
+- A long-running watcher must reload the config: projects are registered by
+  other processes.
+- Claude Code: asks "Do you trust this folder?" in a new folder (trust is
+  carried over from `~/.claude.json`); quits only after a Ctrl-C to interrupt
+  plus two more; announcements may pop up in a resumed session.
+- The remote shell may be zsh: an argument starting with `=` or `~` gets
+  expanded unless quoted.
+- `ssh-copy-id` can wrongly decide a key is installed when ssh-agent offers
+  another one: use `-f`.
+- AppleScript reserves words such as `kind`; the macOS window is written in
+  JavaScript for Automation instead.
+- Claude Code's `~/.claude/projects` layout and `~/.claude.json` are not public
+  APIs and may change.
 
-## Défauts connus
-- En dry-run, le journal affiche encore « now running on <cible> » (cosmétique ; l'état n'est pas modifié).
-- `pull` bloque jusqu'à la fin du handoff distant.
-- Pas de remappage de chemins si les noms d'utilisateur diffèrent entre machines.
-- macOS uniquement pour les hooks (le cœur est portable).
+## Known limitations
 
-## Feuille de route
-1. Valider le relais Claude Code sur les deux Mac et corriger ce qui casse.
-2. Module PyTorch : checkpoints fréquents (poids, optimiseur, étape, position dans les données), checkpoint forcé avant la veille, reprise sur l'autre machine. Si la mémoire est plus petite : batch réduit + accumulation de gradients.
-3. Module « commande générique ».
-4. Remappage de chemins, Linux, plus de deux machines.
-5. Passer le dépôt en public, publier sur PyPI / Homebrew (vérifier que le nom `nodehop` est libre).
-
-## Conventions
-- Rester sans dépendance externe et compatible Python 3.9 (pas de `match`, pas de `X | Y` hors annotations).
-- Toute commande système passe par `Runner.run` (dry-run et tests en dépendent) ; mettre `mutating=False` pour une simple vérification.
-- Toute écriture d'état passe par `NodeHop._record` (respecte le dry-run).
-- Un nouveau type de tâche = une sous-classe de `Module` enregistrée dans `nodehop/modules/__init__.py`, avec des tests à base de `FakeRunner`.
-- README en anglais (projet open source) ; l'auteur échange en français.
+- Windows is not targeted.
+- Session files are adapted, not translated: older messages still mention the
+  old path (the resume prompt gives the new one).
+- On slow links, the server may resume from a copy up to `presync_seconds` old.
+- Linux sleep hooks, `systemd-run` scopes and the Linux conflict window are
+  covered by tests only so far.
