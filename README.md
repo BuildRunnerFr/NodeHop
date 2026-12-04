@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" width="112" alt="NodeHop logo">
+  <img src="https://raw.githubusercontent.com/BuildRunnerFr/NodeHop/main/docs/logo.png" width="112" alt="NodeHop logo">
 </p>
 
 <h1 align="center">NodeHop</h1>

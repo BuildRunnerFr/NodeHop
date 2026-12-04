@@ -6,6 +6,11 @@ All notable changes to NodeHop. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- CI: Python 3.9 tested on Linux; macOS jobs run once the repository is public
+  (macOS runners never start on a private one); manual re-run button.
+
 ### Documentation
 
 - README: a "Before you start" section listing the only things to prepare on
