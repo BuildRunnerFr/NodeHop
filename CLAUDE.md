@@ -69,7 +69,7 @@ nodehop watch (server): no heartbeat for failover_minutes (2) → resume, from t
 | `nodehop/state.py` | `state.json` (owner/origin per project) with read-modify-write under a lock; the process lock (a sleep handoff preempts a running sync) |
 | `nodehop/runner.py` | every system command goes through `Runner.run` (logging, dry-run, tests) |
 | `nodehop/transport.py` | SSH and rsync; quoting safe for zsh on the remote side |
-| `nodehop/modules/` | one module per kind of work: `claude_code.py` (session files, busy detection from the tmux screen, progress), `command.py` (any long command) |
+| `nodehop/modules/` | one module per kind of work: `claude_code.py` and `codex.py` (session files, path rewrite, trust, busy detection from the tmux screen, progress), `command.py` (any long command) |
 | `nodehop/train.py` | helpers for training scripts: clean stop, atomic checkpoints, `batch_plan`, progress |
 | `nodehop/pairing.py` | key, tokens, `authorized_keys`, Tailscale discovery |
 | `nodehop/deploy.py` | install + set up + pair the other machine over SSH |
@@ -120,6 +120,11 @@ python3 -m unittest discover -s tests -v
   JavaScript for Automation instead.
 - Claude Code's `~/.claude/projects` layout and `~/.claude.json` are not public
   APIs and may change.
+- Codex files sessions by date (`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`,
+  first line `session_meta` with `cwd`), keeps an index in SQLite, yet
+  `codex resume <id>` finds a copied rollout in a fresh CODEX_HOME. `codex exec`
+  reads stdin when it is not a terminal: give it `</dev/null` over SSH. An old
+  Codex CLI may not support the models of a ChatGPT account.
 
 ## Known limitations
 

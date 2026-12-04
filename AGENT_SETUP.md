@@ -25,7 +25,8 @@ start an agent over there.
 
 ## 1. Prerequisites on this machine
 
-Python 3.9+, `ssh`, `rsync`, `tmux`, Claude Code logged in.
+Python 3.9+, `ssh`, `rsync`, `tmux`, and the person's agent: Claude Code
+and/or Codex, signed in.
 
 ```sh
 # macOS
@@ -35,7 +36,7 @@ brew list pipx >/dev/null 2>&1 || brew install pipx
 # Linux (usually the server; Debian/Ubuntu shown, dnf/pacman elsewhere) — needs sudo, so ask the person
 sudo apt install -y tmux rsync pipx openssh-client
 # both
-command -v claude || echo "Claude Code missing: ask the person to install it and log in once"
+command -v claude || command -v codex || echo "No agent: ask the person to install Claude Code or Codex and sign in"
 ```
 
 ## 2. Install NodeHop here
@@ -110,8 +111,8 @@ What the steps do, so you can explain them:
   Remote Login (headless Mac: `sudo systemsetup -setremotelogin on` over
   Screen Sharing). Linux: `sudo apt install -y openssh-server && sudo systemctl
   enable --now ssh`, or with Tailscale `sudo tailscale up --ssh`.
-- On the other machine, Claude Code must be installed, logged in **and opened
-  once** (`claude`, then its first questions: theme, sign-in…; `claude auth
+- On the other machine, the same agent must be installed and signed in. Codex:
+  `codex login`. Claude Code: logged in **and opened once** (`claude`, then its first questions: theme, sign-in…; `claude auth
   login` alone is not enough, a resumed agent would wait on the welcome
   screens), and tmux installed: `remote_checks` in the report says if not.
   On a headless Linux server the person does it over SSH.
