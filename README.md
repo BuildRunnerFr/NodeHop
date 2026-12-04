@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/BuildRunnerFr/NodeHop/actions/workflows/tests.yml"><img src="https://github.com/BuildRunnerFr/NodeHop/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://pypi.org/project/nodehop/"><img src="https://img.shields.io/pypi/v/nodehop" alt="PyPI"></a>
   <img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="Python 3.9+">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey" alt="macOS | Linux">
   <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="No dependencies">
@@ -91,10 +92,14 @@ that needs `sudo`. Details for agents: [AGENT_SETUP.md](AGENT_SETUP.md).
 
 ### By hand
 
+NodeHop is on [PyPI](https://pypi.org/project/nodehop/):
+
 ```sh
-pipx install git+https://github.com/BuildRunnerFr/NodeHop
+pipx install nodehop
 nodehop onboard          # the same questions, with arrow-key menus
 ```
+
+For the latest changes not yet released: `pipx install git+https://github.com/BuildRunnerFr/NodeHop`.
 
 ## Daily use
 
