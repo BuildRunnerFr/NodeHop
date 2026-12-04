@@ -47,6 +47,9 @@ class FakeRunner(Runner):
 
     def run(self, argv, check=True, timeout=None, mutating=True, interactive=False):
         argv = [str(a) for a in argv]
+        if argv[0] == "systemd-run" and "tmux" in argv:  # Linux: tmux started inside a user scope
+            self.calls.append(argv)
+            return self.run(argv[argv.index("tmux"):], check=check, timeout=timeout, mutating=mutating)
         if argv[:3] == ["tmux", "-L", "nodehop"]:
             argv = ["tmux", *argv[3:]]  # every test speaks to NodeHop's own tmux server
         self.calls.append(argv)
@@ -100,6 +103,10 @@ class Base(unittest.TestCase):
         )
         self.env.start()
         self.addCleanup(self.env.stop)
+        # Same behaviour whatever machine runs the tests (macOS laptop, Linux CI with systemd).
+        systemd = mock.patch("nodehop.modules.base.has_systemd_run", return_value=False)
+        systemd.start()
+        self.addCleanup(systemd.stop)
         self.desktop = mock.patch("nodehop.core.gui")  # never open real windows from tests
         self.gui = self.desktop.start()
         self.addCleanup(self.desktop.stop)
@@ -1242,8 +1249,10 @@ class PlatformTests(Base):
     def test_linux_agents_start_outside_the_ssh_session(self):
         with mock.patch("nodehop.modules.base.has_systemd_run", return_value=True):
             self.hop().start("app")
-        self.assertEqual(self.runner.calls[-1][:4], ["systemd-run", "--user", "--scope", "--quiet"])
-        self.assertIn("tmux", self.runner.calls[-1])
+        scoped = self.runner.find(["systemd-run"])[-1]
+        self.assertEqual(scoped[:4], ["systemd-run", "--user", "--scope", "--quiet"])
+        self.assertIn("tmux", scoped)
+        self.assertIn("nh-app", self.runner.sessions)
 
 
 if __name__ == "__main__":
