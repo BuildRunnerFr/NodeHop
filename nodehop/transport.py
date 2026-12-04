@@ -50,7 +50,7 @@ class SSHTransport:
         self.peer = peer
         self.runner = runner
         self.extra_path = extra_path
-        self.opts = ssh_opts(ssh_key)
+        self.opts = ssh_opts(ssh_key) + (["-p", str(peer.port)] if peer.port else [])
 
     def _wrap(self, argv: Sequence[str]) -> str:
         path = ":".join(self.extra_path + ["$PATH"])

@@ -49,6 +49,7 @@ class Peer:
     host: str
     user: Optional[str] = None
     nodehop_bin: str = "nodehop"
+    port: Optional[int] = None  # SSH port, when not 22
 
     @property
     def destination(self) -> str:

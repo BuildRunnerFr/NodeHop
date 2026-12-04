@@ -38,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--no-wizard", action="store_true", help="never ask questions, even in a terminal")
 
     s = sub.add_parser("deploy", help="install NodeHop on another machine over SSH and pair both ways")
-    s.add_argument("destination", help="user@host of the other machine, e.g. alice@mac-mini.tailnet.ts.net")
+    s.add_argument("destination", help="user@host[:port] of the other machine, e.g. alice@mac-mini.tailnet.ts.net")
     s.add_argument("--name", help="name for that machine (default: from its host name)")
     s.add_argument("--no-hooks", action="store_true", help="do not install its background job")
     s.add_argument("--json", action="store_true")

@@ -1089,9 +1089,38 @@ class DeployTests(DeployBase):
 
     def test_names_and_destinations(self):
         self.assertEqual(pairing.suggested_name("Mac mini de Alice"), "mac-mini-de-alice")
-        self.assertEqual(deploy.split_destination("a@b.c"), ("a", "b.c"))
+        self.assertEqual(deploy.split_destination("a@b.c"), ("a", "b.c", None))
+        self.assertEqual(deploy.split_destination("a@127.0.0.1:2222"), ("a", "127.0.0.1", 2222))
         with mock.patch("getpass.getuser", return_value="me"):
-            self.assertEqual(deploy.split_destination("host"), ("me", "host"))
+            self.assertEqual(deploy.split_destination("host"), ("me", "host", None))
+        with self.assertRaises(ConfigError):
+            deploy.split_destination("a@b:port")
+
+    def test_custom_ssh_port_is_used_everywhere(self):
+        from nodehop.transport import SSHTransport
+
+        t = SSHTransport(Peer(name="vm", host="127.0.0.1", user="me", port=2222), self.runner, [])
+        t.remote(["true"])
+        t.push_dir(self.proj, "/x", delete=False)
+        ssh, rsync = self.runner.find(["ssh"])[0], self.runner.find(["rsync"])[0]
+        self.assertEqual(ssh[ssh.index("-p") + 1], "2222")
+        self.assertIn("-p 2222", rsync[rsync.index("-e") + 1])
+
+    def test_a_second_server_does_not_steal_the_default(self):
+        self.cfg.default_target = "macmini"
+        self.cfg.peers["macmini"] = Peer(name="macmini", host="mini")
+        self.cfg.save()
+        vm = Config(machine="vm", primary="", ssh_key=str(self.tmp / "rkey"))
+        with mock.patch("getpass.getuser", return_value="alice"):
+            vm_token = pairing.make_token(vm, ["127.0.0.1"])
+        self.answer("invite --json", 1)
+        self.answer("sh -c", 0, "pipx\n")
+        self.answer(" setup ", 0, json.dumps({"token": vm_token}))
+        self.answer(" pair ", 0, json.dumps({}))
+        deploy.deploy(self.cfg, self.runner, "alice@127.0.0.1:2222", name="vm")
+        cfg = Config.load()
+        self.assertEqual(cfg.default_target, "macmini")  # lid close still goes to the Mac mini
+        self.assertEqual(cfg.peer("vm").port, 2222)
 
 
 class TailscaleTests(Base):
