@@ -63,14 +63,21 @@ class DeployError(Exception):
     pass
 
 
-def split_destination(destination: str) -> Tuple[str, str]:
+def split_destination(destination: str) -> Tuple[str, str, Optional[int]]:
+    """user@host[:port] -> (user, host, port). The user defaults to this machine's."""
     if "@" in destination:
         user, host = destination.split("@", 1)
     else:
         user, host = getpass.getuser(), destination
+    port = None
+    if host.count(":") == 1:  # host:port (a bare IPv6 address has several colons)
+        host, raw = host.split(":")
+        if not raw.isdigit():
+            raise ConfigError(f"bad port in '{destination}'")
+        port = int(raw)
     if not user or not host:
-        raise ConfigError(f"bad destination '{destination}': expected user@host")
-    return user, host
+        raise ConfigError(f"bad destination '{destination}': expected user@host[:port]")
+    return user, host, port
 
 
 def make_bundle() -> Path:
@@ -112,8 +119,8 @@ def deploy(
 ) -> dict:
     """Install, set up and pair the machine at `destination` (user@host) with this one."""
     say = say or runner.log
-    user, host = split_destination(destination)
-    peer = Peer(name=name or pairing.suggested_name(host), host=host, user=user)
+    user, host, port = split_destination(destination)
+    peer = Peer(name=name or pairing.suggested_name(host), host=host, user=user, port=port)
     transport = SSHTransport(peer, runner, cfg.extra_path, ssh_key=cfg.ssh_key_path())
     report = {"peer": peer.name, "destination": peer.destination}
 
@@ -124,13 +131,14 @@ def deploy(
         if not interactive:
             raise DeployError(
                 f"cannot open an SSH session on {peer.destination} without a password yet. "
-                f"Ask the person to run, in a terminal:  ssh-copy-id -i {pub} {peer.destination}  "
+                f"Ask the person to run, in a terminal:  ssh-copy-id -i {pub}{f' -p {port}' if port else ''} {peer.destination}  "
                 f"(they type the password of '{user}' once), and to check that Remote Login is on there."
             )
         say(f"First contact: ssh will ask for {user}'s password on {host}, once (NodeHop never sees it).")
         runner.run(
             # -f: ssh-copy-id's own "already installed?" probe is fooled by keys in ssh-agent.
-            ["ssh-copy-id", "-f", "-i", pub, "-o", "StrictHostKeyChecking=accept-new", peer.destination],
+            ["ssh-copy-id", "-f", "-i", pub, *(["-p", str(port)] if port else []),
+             "-o", "StrictHostKeyChecking=accept-new", peer.destination],
             check=False, timeout=300, interactive=True,
         )
         if transport.remote(["true"], check=False, timeout=30, mutating=False).returncode != 0:
@@ -176,7 +184,10 @@ def deploy(
     # 4. pair both ways ---------------------------------------------------------------
     say("Pairing both machines…")
     info = pairing.parse_token(remote["token"])
-    pairing.pair_with(cfg, info, host=host, default=not remote_primary)  # the host that just worked
+    # The host that just worked; an existing default target is kept (adding a second server
+    # must not silently change where work goes when the lid closes).
+    pairing.pair_with(cfg, info, host=host)
+    cfg.peers[info["name"]].port = port
     cfg.save()
     my_token = pairing.make_token(cfg, pairing.local_hosts(runner))
     transport.nodehop("pair", my_token, "--json", timeout=120)  # there: records us, authorizes our key
