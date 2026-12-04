@@ -87,6 +87,18 @@ def linux_sleep_script(nodehop_bin: str, extra_path: List[str], user: str) -> st
     )
 
 
+def _lingering(user: str) -> bool:
+    """Linux: does the user's systemd keep running with nobody logged in?"""
+    import subprocess
+
+    try:
+        out = subprocess.run(["loginctl", "show-user", user, "-p", "Linger", "--value"],
+                             capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return out.strip() == "yes"
+
+
 def install_watch(nodehop_bin: str, extra_path: List[str], system: str) -> Tuple[List[str], List[str]]:
     """Server: a background `nodehop watch` that takes over if the primary goes silent."""
     home = Path.home()
@@ -107,10 +119,10 @@ def install_watch(nodehop_bin: str, extra_path: List[str], system: str) -> Tuple
             f"[Service]\nEnvironment=PATH={path}\nExecStart={shlex.quote(nodehop_bin)} watch\nRestart=always\nRestartSec=30\n\n"
             "[Install]\nWantedBy=default.target\n"
         )
-        return [str(units / "nodehop-watch.service")], [
-            "systemctl --user daemon-reload && systemctl --user enable --now nodehop-watch.service",
-            f"sudo loginctl enable-linger {getpass.getuser()}   # keep it running with nobody logged in",
-        ]
+        todo = ["systemctl --user daemon-reload && systemctl --user enable --now nodehop-watch.service"]
+        if not _lingering(getpass.getuser()):
+            todo.append(f"sudo loginctl enable-linger {getpass.getuser()}   # keep it running with nobody logged in")
+        return [str(units / "nodehop-watch.service")], todo
     raise RuntimeError("background services exist for macOS and Linux only")
 
 
