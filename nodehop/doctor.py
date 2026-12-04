@@ -67,6 +67,19 @@ def run_checks(
         detail = found or "not found on the PATH that SSH sessions and background jobs use"
         out.append(check(f"tool:{tool}", status, detail, "" if found else TOOL_FIXES[tool]))
 
+    if shutil.which("claude", path=path):
+        done = claude_first_run_done()
+        out.append(
+            check(
+                "claude-first-run",
+                OK if done else FAIL,
+                "Claude Code has been opened here once" if done
+                else "Claude Code was never opened here: a resumed agent would wait on its welcome screens",
+                "" if done else "run `claude` once on this machine (over SSH is fine), answer its first questions "
+                "(theme, sign-in…), then quit with /exit",
+            )
+        )
+
     if cfg is not None:
         key = cfg.ssh_key_path()
         out.append(
@@ -213,6 +226,19 @@ def run_checks(
             )
         )
     return out
+
+
+def claude_first_run_done() -> bool:
+    """Claude Code records the end of its first-run screens in ~/.claude.json (not a public API)."""
+    import json
+    import os
+
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    settings = Path(env) / ".claude.json" if env else Path.home() / ".claude.json"
+    try:
+        return bool(json.loads(settings.read_text()).get("hasCompletedOnboarding"))
+    except (OSError, ValueError):
+        return False
 
 
 def load_config() -> Optional[Config]:

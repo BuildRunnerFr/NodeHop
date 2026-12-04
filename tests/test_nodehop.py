@@ -989,6 +989,17 @@ class DoctorTests(Base):
             else:
                 self.assertIn("gui-session", ids)
 
+    def test_claude_never_opened_is_reported(self):
+        settings = self.tmp / "claude" / ".claude.json"
+        with mock.patch("shutil.which", side_effect=lambda t, path=None: f"/usr/bin/{t}"):
+            settings.write_text(json.dumps({"oauthAccount": {}}))
+            first = {c["id"]: c for c in doctor.run_checks(self.cfg, self.runner, probe=lambda h: True, peers=False)}
+            settings.write_text(json.dumps({"hasCompletedOnboarding": True}))
+            second = {c["id"]: c for c in doctor.run_checks(self.cfg, self.runner, probe=lambda h: True, peers=False)}
+        self.assertEqual(first["claude-first-run"]["status"], "fail")
+        self.assertIn("run `claude` once", first["claude-first-run"]["fix"])
+        self.assertEqual(second["claude-first-run"]["status"], "ok")
+
     def test_no_config(self):
         checks = doctor.run_checks(None, self.runner, probe=lambda h: True)
         self.assertEqual(checks[1]["id"], "config")
