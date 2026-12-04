@@ -124,5 +124,6 @@ python3 -m unittest discover -s tests -v
 - Session files are adapted, not translated: older messages still mention the
   old path (the resume prompt gives the new one).
 - On slow links, the server may resume from a copy up to `presync_seconds` old.
-- Linux sleep hooks, `systemd-run` scopes and the Linux conflict window are
-  covered by tests only so far.
+- Linux was checked on an Ubuntu VM (server role, training handoff, systemd
+  scope and fallback service, a laptop's sleep script triggered by hand); a
+  real Linux laptop going to sleep and the Linux conflict window are not.

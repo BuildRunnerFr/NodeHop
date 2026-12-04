@@ -7,7 +7,8 @@ All notable changes to NodeHop. The format follows
 ## [0.2.0] — 2026-12-04
 
 First version validated on real machines (a MacBook and a Mac mini over
-Tailscale), with Claude Code sessions and a PyTorch training job.
+Tailscale, and an Ubuntu 26.04 server), with Claude Code sessions and a
+PyTorch training job.
 
 ### Added
 
@@ -39,6 +40,7 @@ Tailscale), with Claude Code sessions and a PyTorch training job.
   plan that fits each machine's memory with gradient accumulation). Example:
   [examples/train_relay.py](examples/train_relay.py).
 - `nodehop config get|set`, `install-hooks --apply`.
+- SSH servers on a port other than 22: `nodehop deploy user@host:port`.
 
 ### Changed
 
@@ -56,6 +58,10 @@ Tailscale), with Claude Code sessions and a PyTorch training job.
 - "Do you trust this folder?" blocked resumed agents: trust is carried over.
 - Concurrent NodeHop processes could overwrite each other's state.
 - Remote arguments starting with `=` were expanded by zsh.
+- On Linux, stopping a command waited its whole grace period (the Ctrl-C also
+  ends the wrapping shell); it now returns as soon as the job is gone.
+- Deploying a second server no longer changes where work goes when the lid
+  closes.
 
 ## [0.1.0]
 
