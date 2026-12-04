@@ -81,6 +81,8 @@ class Config:
     resume_prompt: str = DEFAULT_RESUME_PROMPT
     claude_bin: str = "claude"
     claude_args: List[str] = field(default_factory=list)
+    codex_bin: str = "codex"
+    codex_args: List[str] = field(default_factory=list)
     extra_path: List[str] = field(default_factory=lambda: list(DEFAULT_EXTRA_PATH))
     # Where projects received from another machine land. None = mirror the
     # sender's path relative to its home folder (~/repos/app -> ~/repos/app),

@@ -704,6 +704,119 @@ class OnboardTests(Base):
         self.assertEqual(self.runner.find(["sh", "-c"])[0][-1], "launchctl bootstrap gui/501 x.plist")
 
 
+class CodexTests(Base):
+    """Codex files sessions by date, not by project: only this project's travel."""
+
+    def setUp(self):
+        super().setUp()
+        self.codex = self.tmp / "codex"
+        env = mock.patch.dict(os.environ, {"CODEX_HOME": str(self.codex)})
+        env.start()
+        self.addCleanup(env.stop)
+        self.cfg.projects["app"].module = "codex"
+        self.mine = self.rollout("2026/12/04", "aaa", str(self.proj), [
+            ("response_item", {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Count to 80"}]}),
+            ("response_item", {"type": "function_call", "name": "shell", "arguments": json.dumps({"command": ["bash", "-lc", "echo 12 >> n.txt"]})}),
+            ("response_item", {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "12 written."}]}),
+        ])
+        self.other = self.rollout("2026/12/03", "bbb", "/elsewhere", [])
+
+    def rollout(self, day, sid, cwd, items):
+        f = self.codex / "sessions" / day / f"rollout-{day.replace('/', '-')}T10-00-00-{sid}.jsonl"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        lines = [{"timestamp": "2026-12-04T10:00:00.000Z", "type": "session_meta", "payload": {"id": sid, "cwd": cwd}},
+                 {"timestamp": "2026-12-04T10:00:01.000Z", "type": "turn_context", "payload": {"cwd": cwd, "model": "m"}}]
+        lines += [{"timestamp": "2026-12-04T10:00:02.000Z", "type": t, "payload": p} for t, p in items]
+        f.write_text("".join(json.dumps(l) + "\n" for l in lines))
+        return f
+
+    def module(self):
+        from nodehop.modules.codex import CodexModule
+
+        return CodexModule(self.cfg, self.runner)
+
+    def test_only_this_projects_sessions_are_staged(self):
+        meta = self.module().snapshot(self.cfg.project("app"))
+        self.assertEqual(meta["session_id"], "aaa")
+        staged = [p.name for p in Path(meta["codex_stage"]).rglob("*.jsonl")]
+        self.assertEqual(staged, [self.mine.name])  # never another project's conversation
+
+    def test_receive_places_files_rewrites_paths_and_trust(self):
+        from nodehop.modules import codex as cx
+
+        old = "/Users/bob/code/my.app"
+        inbox = NodeHop.inbox("app") / "codex" / "2026" / "12" / "04"
+        inbox.mkdir(parents=True)
+        (inbox / self.mine.name).write_text(self.mine.read_text().replace(str(self.proj), old))
+        self.mine.unlink()
+        self.hop("macmini").receive("app", "macbook", {"path": old, "trusted": True, "session_id": "aaa",
+                                                        "was_running": True, "was_busy": True})
+        placed = self.codex / "sessions" / "2026" / "12" / "04" / self.mine.name
+        lines = [json.loads(l) for l in placed.read_text().splitlines()]
+        self.assertEqual(lines[0]["payload"]["cwd"], str(self.proj))
+        self.assertEqual(lines[1]["payload"]["cwd"], str(self.proj))
+        self.assertTrue(cx.is_trusted(str(self.proj)))
+        start = self.runner.find(["tmux", "new-session"])[0]
+        self.assertEqual(start[start.index("resume"):start.index("resume") + 2], ["resume", "aaa"])
+        self.assertIn("project folder is now", start[-1])
+
+    def test_idle_agent_reopens_without_a_turn(self):
+        argv = self.module().command(self.cfg.project("app"), {"session_id": "aaa", "was_busy": False}, True)
+        self.assertEqual(argv, ["codex", "resume", "aaa"])
+        self.cfg.codex_args = ["-c", 'model="x"']
+        argv = self.module().command(self.cfg.project("app"), {"session_id": "aaa", "was_busy": True}, True)
+        self.assertEqual(argv[:4], ["codex", "resume", "-c", 'model="x"'])
+        self.assertEqual(argv[4], "aaa")
+
+    def test_trust_does_not_override_the_persons_choice(self):
+        from nodehop.modules import codex as cx
+
+        cx.config_toml().parent.mkdir(parents=True, exist_ok=True)
+        cx.config_toml().write_text('model = "m"\n\n[projects."/x"]\ntrust_level = "untrusted"\n')
+        self.assertFalse(cx.mark_trusted("/x"))
+        self.assertTrue(cx.mark_trusted("/y"))
+        self.assertTrue(cx.is_trusted("/y"))
+        self.assertFalse(cx.is_trusted("/x"))
+        self.assertIn('model = "m"', cx.config_toml().read_text())
+
+    def test_progress_and_busy(self):
+        info = self.module().progress(self.cfg.project("app"), 0)
+        self.assertEqual((info["actions"], info["messages"]), (1, 1))
+        self.assertEqual(info["task"], "Count to 80")
+        self.assertEqual(info["last_action"], "bash -lc echo 12 >> n.txt")
+        self.runner.sessions.add("nh-app")
+        self.runner.pane = "• Working (12s • esc to interrupt)"
+        self.assertTrue(self.module().is_busy(self.cfg.project("app")))
+
+    def test_unattended_sets_both_agents(self):
+        self.cfg.codex_args = ["-c", 'model="x"', "-c", 'approval_policy="on-request"']
+        self.cfg.save()
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["config", "set", "unattended", "acceptEdits"])
+        cfg = Config.load()
+        self.assertEqual(cfg.codex_args, ["-c", 'model="x"', "-c", 'approval_policy="never"', "-c", 'sandbox_mode="workspace-write"'])
+        self.assertIn("acceptEdits", cfg.claude_args)
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["config", "set", "unattended", "default"])
+        self.assertEqual(Config.load().codex_args, ["-c", 'model="x"'])
+
+    def test_on_with_agent_codex(self):
+        self.cfg.save()
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(cli.NodeHop, "sync"):
+            self.assertEqual(cli.main(["on", str(self.proj), "--agent", "codex"]), 0)
+        self.assertEqual(Config.load().project("app").module, "codex")
+
+    def test_doctor_checks_codex_only_where_it_matters(self):
+        which = lambda tool, path=None: None if tool == "codex" else f"/usr/bin/{tool}"
+        with mock.patch("shutil.which", side_effect=which):
+            ids = {c["id"]: c for c in doctor.run_checks(self.cfg, self.runner, probe=lambda h: True, peers=False)}
+        self.assertEqual(ids["tool:codex"]["status"], "fail")  # this machine has a Codex project
+        self.cfg.projects["app"].module = "claude-code"
+        with mock.patch("shutil.which", side_effect=which):
+            ids = {c["id"]: c for c in doctor.run_checks(self.cfg, self.runner, probe=lambda h: True, peers=False)}
+        self.assertNotIn("tool:codex", ids)  # not needed, not nagged about
+
+
 class IconTests(unittest.TestCase):
     def test_png_is_valid(self):
         from nodehop.icon import write_png

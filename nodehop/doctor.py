@@ -28,6 +28,7 @@ TOOL_FIXES = {
     "rsync": "macOS: built in; Linux: `sudo apt install -y rsync` (or dnf/pacman)",
     "tmux": "macOS: `brew install tmux`; Linux: `sudo apt install -y tmux` (or dnf/pacman)",
     "claude": "install Claude Code (https://claude.com/claude-code) and log in once with `claude`",
+    "codex": "install Codex (https://developers.openai.com/codex/cli) and sign in with `codex login`",
     "nodehop": "install NodeHop where SSH can find it: `pipx install <path-to-repo>` (lands in ~/.local/bin), or `nodehop deploy` from the primary",
 }
 
@@ -61,11 +62,33 @@ def run_checks(
         out.append(check("config", OK, f"machine '{cfg.machine}', {role}"))
 
     path = search_path(cfg)
-    for tool in ("ssh", "rsync", "tmux", "claude", "nodehop"):
+    for tool in ("ssh", "rsync", "tmux", "nodehop"):
         found = shutil.which(tool, path=path)
         status = OK if found else FAIL
         detail = found or "not found on the PATH that SSH sessions and background jobs use"
         out.append(check(f"tool:{tool}", status, detail, "" if found else TOOL_FIXES[tool]))
+
+    # Agents: needed only if a project here uses them; at least one must be installed.
+    used = {p.module for p in cfg.projects.values()} if cfg else set()
+    agents = {"claude": "claude-code", "codex": "codex"}
+    found_any = False
+    for tool, module in agents.items():
+        found = shutil.which(getattr(cfg, f"{tool}_bin", tool) if cfg else tool, path=path)
+        found_any = found_any or bool(found)
+        if found:
+            out.append(check(f"tool:{tool}", OK, found))
+        elif module in used:
+            out.append(check(f"tool:{tool}", FAIL, f"a project here uses {tool}, which is not installed", TOOL_FIXES[tool]))
+    if not found_any:
+        out.append(check("agent", FAIL, "no agent installed (Claude Code or Codex)", TOOL_FIXES["claude"] + "; or " + TOOL_FIXES["codex"]))
+
+    if shutil.which("codex", path=path):
+        from nodehop.modules.codex import codex_home
+
+        signed = (codex_home() / "auth.json").exists()
+        out.append(check("codex-login", OK if signed else FAIL,
+                         "Codex is signed in" if signed else "Codex is not signed in here",
+                         "" if signed else "run `codex login` on this machine (on a headless server, over SSH, then open the link it prints)"))
 
     if shutil.which("claude", path=path):
         done = claude_first_run_done()

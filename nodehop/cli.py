@@ -97,7 +97,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("on", help="protect a project: pre-sync, hand off at sleep, fallback (adds it if new)")
     s.add_argument("target", nargs="?", default=".", help="project name or folder (default: current folder)")
     s.add_argument("--name", help="short name when adding a folder (default: folder name)")
-    s.add_argument("--command", dest="command_line", help="run this command instead of Claude Code (e.g. a training script)")
+    s.add_argument("--agent", choices=["claude", "codex"], help="which agent runs in this project (default: claude)")
+    s.add_argument("--command", dest="command_line", help="run this command instead of an agent (e.g. a training script)")
 
     s = sub.add_parser("off", help="stop protecting a project (nothing is deleted)")
     s.add_argument("target", nargs="?", default=".", help="project name or folder (default: current folder)")
@@ -253,6 +254,10 @@ def cmd_on_off(args, cfg: Config, runner: Runner) -> int:
     if args.command == "on" and getattr(args, "command_line", None):
         cfg.projects[name].command = args.command_line
         cfg.projects[name].module = "command"
+    elif args.command == "on" and getattr(args, "agent", None):
+        from nodehop.modules import AGENTS
+
+        cfg.projects[name].module = AGENTS[args.agent]
     cfg.save()
     hop = NodeHop(cfg, runner)
     if args.command == "on":
@@ -455,9 +460,23 @@ def cmd_config(args) -> int:
     except ValueError:
         value = args.value
     if args.key == "unattended":
+        # One setting, each agent's own flags: Claude Code's permission mode; for Codex, no
+        # approval prompts but a sandbox limited to the project folder.
         args_wo = [a for i, a in enumerate(cfg.claude_args)
                    if a != "--permission-mode" and (i == 0 or cfg.claude_args[i - 1] != "--permission-mode")]
         cfg.claude_args = args_wo + (["--permission-mode", str(value)] if value and value != "default" else [])
+        codex_wo = []
+        skip = False
+        for i, a in enumerate(cfg.codex_args):
+            if skip:
+                skip = False
+                continue
+            if a == "-c" and i + 1 < len(cfg.codex_args) and cfg.codex_args[i + 1].startswith(("approval_policy=", "sandbox_mode=")):
+                skip = True
+                continue
+            codex_wo.append(a)
+        cfg.codex_args = codex_wo + (["-c", 'approval_policy="never"', "-c", 'sandbox_mode="workspace-write"']
+                                     if value and value != "default" else [])
     setattr(cfg, args.key, value)
     cfg.save()
     print(f"{args.key} = {json.dumps(value)}")
