@@ -4,15 +4,6 @@ All notable changes to NodeHop. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
-
-### Documentation
-
-- README: a "Before you start" section listing the only things to prepare on
-  both machines (agent installed and signed in, SSH on the always-on machine,
-  Tailscale); same list in AGENT_SETUP.md.
-- FAQ: closing the lid on battery works as on power.
-
 ## [0.2.0] — 2026-12-04
 
 First version validated on real machines (a MacBook and a Mac mini over
@@ -73,6 +64,8 @@ PyTorch training job.
 - The sleep handoff has a time budget; past it, the server resumes from its last
   complete copy.
 - Transfers are all-or-nothing (`--delay-updates --delete-after`).
+- CI: Python 3.9 tested on Linux; macOS jobs run once the repository is public
+  (macOS runners never start on a private one); manual re-run button.
 
 ### Security
 
@@ -95,10 +88,16 @@ PyTorch training job.
 - `nodehop doctor` reports a Claude Code that was signed in (`claude auth
   login`) but never opened: its welcome screens would block a resumed agent.
 
-## [0.1.0]
+### Documentation
+
+- README: a "Before you start" section listing the only things to prepare on
+  both machines (agent installed and signed in, SSH on the always-on machine,
+  Tailscale); same list in AGENT_SETUP.md.
+- FAQ: closing the lid on battery works as on power.
+
+## 0.1.0
 
 - First version: hand off Claude Code sessions from a MacBook to a Mac mini when
   the lid closes, and back.
 
-[0.2.0]: https://github.com/BuildRunnerFr/NodeHop/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/BuildRunnerFr/NodeHop/releases/tag/v0.1.0
+[0.2.0]: https://github.com/BuildRunnerFr/NodeHop/releases/tag/v0.2.0

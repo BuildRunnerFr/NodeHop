@@ -4,9 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# macOS runners are free on public repositories only: while the repository is
+# private they never start, so the macOS jobs run once it is public.
 
 jobs:
   test:
@@ -15,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v5
@@ -30,9 +34,21 @@ jobs:
           nodehop --version
           nodehop --help > /dev/null
 
+  python39:
+    # Oldest supported Python (the one macOS ships), no longer offered by
+    # setup-python on current Ubuntu: run it in the official image.
+    name: Linux · Python 3.9
+    runs-on: ubuntu-latest
+    container: python:3.9-slim
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
   macos-system-python:
     # NodeHop must run with the Python 3.9 that ships with macOS.
     name: macOS · system Python
+    if: ${{ !github.event.repository.private }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
