@@ -1,0 +1,34 @@
+name: Bug report
+description: Something did not hand off, come back, or set up as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "`nodehop doctor` on each machine"
+      description: Remove host names or user names you do not want to share.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant lines of `~/.config/nodehop/nodehop.log`
+      render: text
+  - type: input
+    id: setup
+    attributes:
+      label: Machines
+      placeholder: "e.g. MacBook (macOS 26) → Mac mini (macOS 26), over Tailscale"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NodeHop version
+      placeholder: "nodehop --version"
