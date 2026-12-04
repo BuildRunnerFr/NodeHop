@@ -52,6 +52,19 @@ def remove_block(path: Path) -> bool:
     return True
 
 
+def _uninstall_with_this_version(transport: SSHTransport):
+    from nodehop.deploy import make_bundle
+
+    bundle = make_bundle()
+    try:
+        transport.push_dir(bundle, ".cache/nodehop-uninstall", delete=True)
+    finally:
+        shutil.rmtree(bundle, ignore_errors=True)
+    script = ('cd "$HOME/.cache/nodehop-uninstall" && python3 -m nodehop uninstall --yes --json; '
+              'code=$?; cd / && rm -rf "$HOME/.cache/nodehop-uninstall"; exit $code')
+    return transport.remote(["sh", "-c", script], check=False, timeout=300)
+
+
 def uninstall(runner: Runner, cfg: Optional[Config], everywhere: bool = False, keep_key: bool = False,
               system: Optional[str] = None, say: Optional[Callable[[str], None]] = None) -> dict:
     system = system or os_name()
@@ -74,10 +87,14 @@ def uninstall(runner: Runner, cfg: Optional[Config], everywhere: bool = False, k
             transport = SSHTransport(peer, runner, cfg.extra_path, ssh_key=cfg.ssh_key_path())
             say(f"Uninstalling NodeHop on {name}…")
             result = transport.nodehop("uninstall", "--yes", "--json", check=False, timeout=300)
+            if result.returncode != 0 and transport.remote(["true"], check=False, mutating=False).returncode == 0:
+                # Reachable, but its NodeHop predates `uninstall`: send this version and run it from there.
+                result = _uninstall_with_this_version(transport)
             if result.returncode == 0:
                 done.append(f"uninstalled on {name}")
             else:
-                left.append(f"on {name}: nodehop uninstall  (could not reach it now)")
+                why = (result.stderr or result.stdout or "").strip().splitlines()
+                left.append(f"on {name}: nodehop uninstall  ({why[-1] if why else 'could not reach it now'})")
 
     # 2. agents and background jobs ---------------------------------------------------------
     runner.run(["tmux", "-L", TMUX_SOCKET, "kill-server"], check=False)
