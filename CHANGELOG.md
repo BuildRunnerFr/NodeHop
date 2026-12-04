@@ -64,6 +64,8 @@ PyTorch training job.
   ends the wrapping shell); it now returns as soon as the job is gone.
 - Deploying a second server no longer changes where work goes when the lid
   closes.
+- `nodehop doctor` reports a Claude Code that was signed in (`claude auth
+  login`) but never opened: its welcome screens would block a resumed agent.
 
 ## [0.1.0]
 

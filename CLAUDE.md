@@ -108,7 +108,10 @@ python3 -m unittest discover -s tests -v
   other processes.
 - Claude Code: asks "Do you trust this folder?" in a new folder (trust is
   carried over from `~/.claude.json`); quits only after a Ctrl-C to interrupt
-  plus two more; announcements may pop up in a resumed session.
+  plus two more; announcements may pop up in a resumed session; until it has
+  been opened once interactively (`hasCompletedOnboarding` in `~/.claude.json`),
+  it shows welcome screens that block a resumed agent (`claude auth login` alone
+  does not set it): `doctor` checks it.
 - The remote shell may be zsh: an argument starting with `=` or `~` gets
   expanded unless quoted.
 - `ssh-copy-id` can wrongly decide a key is installed when ssh-agent offers
@@ -124,6 +127,6 @@ python3 -m unittest discover -s tests -v
 - Session files are adapted, not translated: older messages still mention the
   old path (the resume prompt gives the new one).
 - On slow links, the server may resume from a copy up to `presync_seconds` old.
-- Linux was checked on an Ubuntu VM (server role, training handoff, systemd
-  scope and fallback service, a laptop's sleep script triggered by hand); a
-  real Linux laptop going to sleep and the Linux conflict window are not.
+- Linux servers were checked on an Ubuntu VM (deploy, a Claude Code agent and a
+  training job handed off mid-task and back, systemd scope and fallback
+  service); a Linux primary going to sleep and the Linux conflict window are not.
