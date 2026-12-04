@@ -4,17 +4,35 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nodehop"
-version = "0.1.0"
-description = "Hand off running agent work between your machines when you close the lid."
+version = "0.2.0"
+description = "Close your laptop, your agents keep working: hand off Claude Code sessions and training jobs between your machines."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
 dependencies = []
+keywords = ["claude-code", "ai-agents", "handoff", "tmux", "ssh", "tailscale", "machine-learning", "checkpoint"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
     "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+    "Topic :: System :: Distributed Computing",
 ]
+
+[project.urls]
+Homepage = "https://github.com/BuildRunnerFr/NodeHop"
+Issues = "https://github.com/BuildRunnerFr/NodeHop/issues"
+Changelog = "https://github.com/BuildRunnerFr/NodeHop/blob/main/CHANGELOG.md"
 
 [project.scripts]
 nodehop = "nodehop.cli:main"

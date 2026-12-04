@@ -1,6 +1,20 @@
+# Python
 __pycache__/
+*.py[cod]
 *.egg-info/
 build/
 dist/
 .venv/
+venv/
+
+# OS / editors
 .DS_Store
+.idea/
+.vscode/
+
+# Personal notes for Claude Code (machines, accounts, test journal): never versioned
+CLAUDE.local.md
+
+# Created by the training example when run from the repository
+checkpoints/
+.nodehop/
