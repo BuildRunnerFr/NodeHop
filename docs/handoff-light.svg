@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" role="img"
+  aria-label="NodeHop: when the lid closes, the laptop hands its agents to the always-on machine; when it opens, it takes them back. Every 30 seconds a heartbeat, every 5 minutes a copy. After 2 minutes of silence the server resumes the work.">
+<defs>
+  <linearGradient id="grad" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#6E56FA"/><stop offset="1" stop-color="#229CF3"/>
+  </linearGradient>
+  <linearGradient id="gradback" x1="1" y1="0" x2="0" y2="0">
+    <stop offset="0" stop-color="#6E56FA"/><stop offset="1" stop-color="#229CF3"/>
+  </linearGradient>
+  <marker id="head" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 Z" fill="#229CF3"/>
+  </marker>
+  <marker id="headdash" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+    <path d="M 0 0 L 10 5 L 0 10 Z" fill="#8C959F"/>
+  </marker>
+</defs>
+
+<!-- heartbeat -->
+<path d="M 282 240 H 668" fill="none" stroke="#8C959F" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#headdash)"/>
+<text x="480" y="228" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#59636E">every 30 s: I'm alive  ·  every 5 min: a fresh copy</text>
+
+<g>
+  <rect x="24" y="120" width="240" height="240" rx="20" fill="#F6F8FA" stroke="#D1D9E0" stroke-width="1.5"/>
+  <g>
+  <rect x="98" y="146" width="92" height="60" rx="7" fill="#E8EDFF" stroke="#1F2328" stroke-width="3"/>
+  <text x="108" y="168" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="url(#grad)" font-weight="700">$ claude</text>
+  <rect x="108" y="176" width="44" height="5" rx="2.5" fill="#59636E" opacity=".55"/>
+  <rect x="108" y="186" width="60" height="5" rx="2.5" fill="#59636E" opacity=".35"/>
+  <path d="M 84 210 H 204 L 198 220 H 90 Z" fill="#1F2328"/>
+</g>
+  <text x="144" y="254" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1F2328">Laptop</text>
+  <text x="144" y="277" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#59636E">primary · where you work</text>
+  <rect x="36" y="300" width="216" height="30" rx="15" fill="#FFFFFF" stroke="#D1D9E0"/>
+  <circle cx="53" cy="315" r="5" fill="#FFD25A"/>
+  <text x="153" y="320" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#1F2328">Claude Code · Codex · jobs</text>
+</g>
+<g>
+  <rect x="696" y="120" width="240" height="240" rx="20" fill="#F6F8FA" stroke="#D1D9E0" stroke-width="1.5"/>
+  <g>
+  <rect x="764" y="164" width="104" height="38" rx="12" fill="#E8EDFF" stroke="#1F2328" stroke-width="3"/>
+  <circle cx="850" cy="183" r="4" fill="#3FB950"/>
+  <rect x="780" y="180" width="40" height="5" rx="2.5" fill="#59636E" opacity=".55"/>
+  <rect x="778" y="206" width="76" height="6" rx="3" fill="#1F2328" opacity=".25"/>
+</g>
+  <text x="816" y="254" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1F2328">Always-on machine</text>
+  <text x="816" y="277" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#59636E">server · Mac mini or Linux</text>
+  <rect x="708" y="300" width="216" height="30" rx="15" fill="#FFFFFF" stroke="#D1D9E0"/>
+  <circle cx="725" cy="315" r="5" fill="#FFD25A"/>
+  <text x="825" y="320" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#1F2328">Claude Code · Codex · jobs</text>
+</g>
+
+<!-- lid closes: the laptop hands off -->
+<path d="M 264 200 Q 472 52 680 192" fill="none" stroke="url(#grad)" stroke-width="9" stroke-linecap="round" marker-end="url(#head)"/>
+<circle cx="472.0" cy="124.0" r="11" fill="#FFD25A" stroke="#FFFFFF" stroke-width="3"/>
+<text x="480" y="44" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#1F2328">Lid closes</text>
+<text x="480" y="68" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">stop the agent · copy project + conversation · resume there</text>
+<text x="480" y="88" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#59636E" opacity=".85">all-or-nothing, within ~22 s</text>
+
+<!-- lid opens: the laptop takes it back -->
+<path d="M 696 280 Q 488 428 280 288" fill="none" stroke="url(#gradback)" stroke-width="9" stroke-linecap="round" marker-end="url(#head)"/>
+<circle cx="488.0" cy="356.0" r="11" fill="#FFD25A" stroke="#FFFFFF" stroke-width="3"/>
+<text x="480" y="410" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#1F2328">Lid opens</text>
+<text x="480" y="434" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">the server stops · everything comes back · resume here</text>
+
+<!-- notes -->
+<text x="144" y="392" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#59636E">opens every connection,</text>
+<text x="144" y="410" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#59636E">needs no SSH server</text>
+<rect x="696" y="378" width="240" height="56" rx="12" fill="#FFF8E1" stroke="#F2C94C"/>
+<text x="816" y="401" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328">Laptop silent for 2 min?</text>
+<text x="816" y="421" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#59636E">the server resumes from the last copy</text>
+
+<text x="480" y="484" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#59636E">over SSH · Tailscale or your local network · no password, no third-party service</text>
+</svg>
