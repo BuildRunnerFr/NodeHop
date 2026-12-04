@@ -25,7 +25,10 @@ DEFAULT_RESUME_PROMPT = (
 )
 
 # Non-interactive SSH shells on macOS usually miss Homebrew and ~/.local/bin.
-DEFAULT_EXTRA_PATH = ["/opt/homebrew/bin", "/usr/local/bin", "$HOME/.local/bin"]
+DEFAULT_EXTRA_PATH = ["/opt/homebrew/bin", "/usr/local/bin", "$HOME/.local/bin", "/home/linuxbrew/.linuxbrew/bin"]
+
+# Dedicated key, so pairing never touches the user's own SSH keys.
+DEFAULT_SSH_KEY = "~/.ssh/nodehop_ed25519"
 
 
 def home_dir() -> Path:
@@ -46,6 +49,7 @@ class Peer:
     host: str
     user: Optional[str] = None
     nodehop_bin: str = "nodehop"
+    port: Optional[int] = None  # SSH port, when not 22
 
     @property
     def destination(self) -> str:
@@ -57,6 +61,11 @@ class Project:
     name: str
     path: str
     module: str = "claude-code"
+    # Only active projects are pre-synced, handed off at sleep and covered by the fallback
+    # (`nodehop on` / `nodehop off`).
+    active: bool = True
+    # module "command": the shell command to run (a training script, a build…)
+    command: Optional[str] = None
 
 
 @dataclass
@@ -72,7 +81,34 @@ class Config:
     resume_prompt: str = DEFAULT_RESUME_PROMPT
     claude_bin: str = "claude"
     claude_args: List[str] = field(default_factory=list)
+    codex_bin: str = "codex"
+    codex_args: List[str] = field(default_factory=list)
     extra_path: List[str] = field(default_factory=lambda: list(DEFAULT_EXTRA_PATH))
+    # Where projects received from another machine land. None = mirror the
+    # sender's path relative to its home folder (~/repos/app -> ~/repos/app),
+    # falling back to ~/NodeHop/<project> for paths outside home.
+    workspace: Optional[str] = None
+    # Primary: a copy of each active project goes to the server this often (seconds);
+    # in between, `nodehop sync` (every 30 s) only sends a heartbeat.
+    presync_seconds: int = 300
+    # Primary: macOS gives the sleep hook about 30 s. Past this budget the transfer
+    # stops and the server resumes from the last complete pre-sync copy instead.
+    sleep_budget_seconds: float = 22
+    # Primary: heartbeat period while a long copy runs (the sync itself runs every 30 s).
+    beat_seconds: float = 30
+    # How a resumed agent may act with nobody there: "auto" (Claude Code's auto mode decides
+    # permission prompts by itself), "acceptEdits", or "default" (ask as usual). None = not
+    # chosen yet. `nodehop config set unattended …` translates it into each agent's flags.
+    unattended: Optional[str] = None
+    # Claude Code: start NodeHop's sessions with Remote Control, so a resumed agent can be
+    # followed and answered from the Claude app (desktop, web, phone).
+    remote_control: bool = False
+    # Versions set aside after a fallback or a conflict, kept per project (oldest removed).
+    backups_keep: int = 5
+    # Server side: take over work the primary was doing when it has not been heard of
+    # for this long (heartbeats every 30 s). 0 turns the fallback off.
+    failover_minutes: float = 2
+    ssh_key: str = DEFAULT_SSH_KEY
 
     # ---- lookups -------------------------------------------------------
     def peer(self, name: str) -> Peer:
@@ -86,6 +122,25 @@ class Config:
             known = ", ".join(sorted(self.projects)) or "none"
             raise ConfigError(f"unknown project '{name}' (known projects: {known})")
         return self.projects[name]
+
+    def ssh_key_path(self) -> Path:
+        return Path(os.path.expanduser(self.ssh_key))
+
+    def local_path_for(self, name: str, origin_path: str, origin_home: Optional[str]) -> str:
+        """Where a project coming from another machine should live on this one."""
+        if name in self.projects:
+            return self.projects[name].path
+        home = Path.home()
+        if self.workspace:
+            return str(Path(os.path.expanduser(self.workspace)) / name)
+        if origin_home:
+            try:
+                rel = Path(origin_path).relative_to(origin_home)
+            except ValueError:
+                rel = None
+            if rel is not None and rel.parts:
+                return str(home / rel)
+        return str(home / "NodeHop" / name)
 
     def target(self, explicit: Optional[str] = None) -> str:
         name = explicit or self.default_target

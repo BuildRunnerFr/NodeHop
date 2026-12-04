@@ -1,0 +1,95 @@
+# Changelog
+
+All notable changes to NodeHop. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [0.2.0] — 2026-12-04
+
+First version validated on real machines (a MacBook and a Mac mini over
+Tailscale, and an Ubuntu 26.04 server), with Claude Code sessions and a
+PyTorch training job.
+
+### Added
+
+- **Guided onboarding**: `nodehop onboard` asks a few questions (role, other
+  machine, project to protect, unattended mode) and does the rest; agents drive
+  the same steps with `nodehop onboard --json`. See [AGENT_SETUP.md](AGENT_SETUP.md).
+- **One-machine setup**: `nodehop deploy user@host` installs NodeHop on the other
+  machine over SSH, sets it up with the opposite role, pairs both machines and
+  installs its background job.
+- **Pairing without passwords**: NodeHop's own SSH key, `nodehop invite` /
+  `nodehop pair` tokens (public key only), Tailscale discovery (`nodehop discover`).
+- **`nodehop doctor`**: every check with a status and a fix, `--json` for agents.
+- **Paths may differ between machines**: each machine keeps a project where it
+  likes; Claude Code session files are moved and their `cwd` rewritten.
+- **The laptop needs no SSH server**: it pushes work at sleep and pulls it back
+  at wake-up; only the always-on machine accepts connections.
+- **Linux servers**: the always-on machine can be a Linux box, headless
+  included (agents kept alive in a systemd user scope, fallback watcher as a
+  systemd user service). A Linux primary works too (systemd sleep hook) but is
+  less tested.
+- **Opt-in per project**: `nodehop on` / `nodehop off`.
+- **Fallback**: the laptop sends a heartbeat every 30 s and a copy every 5 min;
+  if it goes silent without going to sleep, the server resumes the work in
+  progress after 2 minutes.
+- **Two agents in parallel**: the server's agent is paused and you choose which
+  version to keep, in a native window (macOS, with NodeHop's logo), a
+  notification with buttons (Linux), or `nodehop resolve`. The other version is
+  always saved in a backup.
+- **Training jobs and any long command**: `nodehop on --command "…"` and the
+  `nodehop.train` helpers (clean stop on Ctrl-C, atomic checkpoints, a batch
+  plan that fits each machine's memory with gradient accumulation). Example:
+  [examples/train_relay.py](examples/train_relay.py).
+- **Codex**: Codex CLI sessions travel like Claude Code's (`nodehop on --agent
+  codex`): only this project's rollout files are sent, placed in the same dated
+  folder on the other machine with their paths rewritten; folder trust is
+  carried over; `doctor` checks that Codex is installed and signed in where a
+  project needs it. `unattended` covers both agents.
+- **Unattended agents**: `unattended` = `auto` (recommended by the onboarding)
+  starts resumed Claude Code sessions in auto mode, so a permission prompt no
+  longer stalls the work; `remote_control` shows NodeHop's sessions in the Claude
+  app to follow and answer them from anywhere.
+- `nodehop uninstall [--everywhere]`: removes everything NodeHop added (jobs,
+  app, keys, config, backups, logs, the program), on the paired machines too;
+  projects, agents and conversations stay.
+- `nodehop config get|set`, `install-hooks --apply`.
+- SSH servers on a port other than 22: `nodehop deploy user@host:port`.
+
+### Changed
+
+- A resumed Claude Code gets a "carry on" message only if it was working; an
+  idle one is reopened without spending a turn.
+- Stopping Claude Code is fast (~1 s): Ctrl-C until it quits.
+- The sleep handoff has a time budget; past it, the server resumes from its last
+  complete copy.
+- Transfers are all-or-nothing (`--delay-updates --delete-after`).
+
+### Security
+
+- The primary's key is authorized on the server with `restrict` (no forwarding,
+  no terminal, no `~/.ssh/rc`).
+- Backups are pruned (`backups_keep`, 5 per project).
+- SECURITY.md describes what travels, what never does, and the trade-offs.
+
+### Fixed
+
+- Claude Code started over SSH on macOS could not read the keychain ("Not
+  logged in"): agents now run in a tmux server started in the graphical session.
+- "Do you trust this folder?" blocked resumed agents: trust is carried over.
+- Concurrent NodeHop processes could overwrite each other's state.
+- Remote arguments starting with `=` were expanded by zsh.
+- On Linux, stopping a command waited its whole grace period (the Ctrl-C also
+  ends the wrapping shell); it now returns as soon as the job is gone.
+- Deploying a second server no longer changes where work goes when the lid
+  closes.
+- `nodehop doctor` reports a Claude Code that was signed in (`claude auth
+  login`) but never opened: its welcome screens would block a resumed agent.
+
+## [0.1.0]
+
+- First version: hand off Claude Code sessions from a MacBook to a Mac mini when
+  the lid closes, and back.
+
+[0.2.0]: https://github.com/BuildRunnerFr/NodeHop/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/BuildRunnerFr/NodeHop/releases/tag/v0.1.0

@@ -45,8 +45,12 @@ class Runner:
         check: bool = True,
         timeout: Optional[float] = None,
         mutating: bool = True,
+        interactive: bool = False,
     ) -> subprocess.CompletedProcess:
-        """Run argv. Read-only probes (mutating=False) still run in dry-run mode."""
+        """Run argv. Read-only probes (mutating=False) still run in dry-run mode.
+
+        interactive=True leaves the terminal to the command (e.g. ssh asking for a password).
+        """
         argv = [str(a) for a in argv]
         if self.verbose or self.dry_run:
             prefix = "[dry-run] " if (self.dry_run and mutating) else "$ "
@@ -54,7 +58,11 @@ class Runner:
         if self.dry_run and mutating:
             return subprocess.CompletedProcess(argv, 0, "", "")
         try:
-            result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+            if interactive:
+                result = subprocess.run(argv, text=True, timeout=timeout)
+                result.stdout, result.stderr = result.stdout or "", result.stderr or ""
+            else:
+                result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             result = subprocess.CompletedProcess(argv, 124, "", "timed out")
         except FileNotFoundError:
