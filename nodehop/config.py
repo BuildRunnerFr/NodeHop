@@ -96,9 +96,15 @@ class Config:
     sleep_budget_seconds: float = 22
     # Primary: heartbeat period while a long copy runs (the sync itself runs every 30 s).
     beat_seconds: float = 30
-    # How a resumed Claude Code may act with nobody there: "acceptEdits", "default"…
-    # (None = not chosen yet; `nodehop config set unattended …` also updates claude_args).
+    # How a resumed agent may act with nobody there: "auto" (Claude Code's auto mode decides
+    # permission prompts by itself), "acceptEdits", or "default" (ask as usual). None = not
+    # chosen yet. `nodehop config set unattended …` translates it into each agent's flags.
     unattended: Optional[str] = None
+    # Claude Code: start NodeHop's sessions with Remote Control, so a resumed agent can be
+    # followed and answered from the Claude app (desktop, web, phone).
+    remote_control: bool = False
+    # Versions set aside after a fallback or a conflict, kept per project (oldest removed).
+    backups_keep: int = 5
     # Server side: take over work the primary was doing when it has not been heard of
     # for this long (heartbeats every 30 s). 0 turns the fallback off.
     failover_minutes: float = 2

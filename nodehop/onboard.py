@@ -144,12 +144,19 @@ def plan(runner: Runner, cfg: Optional[Config] = None, checks: Optional[List[dic
         unattended = cfg.unattended is not None or "--permission-mode" in " ".join(cfg.claude_args)
         step("unattended", "Agents resumed with nobody there", unattended, lambda: {
             "why": "A resumed agent that stops on a permission prompt waits until someone answers.",
-            "questions": [_q("mode", "When NodeHop resumes an agent on the other machine with nobody there, may it "
-                                     "work on the project's files without asking?", "acceptEdits",
-                             [{"value": "acceptEdits", "label": "Yes, inside the project (recommended): Claude Code "
-                                                               "accepts file edits, Codex runs sandboxed to the folder"},
-                              {"value": "default", "label": "No, ask as usual"}])],
-            "command": "nodehop config set unattended {mode}",
+            "questions": [
+                _q("mode", "When NodeHop resumes an agent on the other machine with nobody there, how may it "
+                           "handle permission prompts?", "auto",
+                   [{"value": "auto", "label": "Auto mode (recommended): Claude Code's auto mode decides by itself, "
+                                             "so the work never stalls; Codex runs sandboxed to the project"},
+                    {"value": "acceptEdits", "label": "Accept file edits only: anything else waits for you"},
+                    {"value": "default", "label": "Ask as usual: the agent waits for you"}]),
+                _q("remote", "Also make NodeHop's Claude Code sessions visible in the Claude app (Remote Control), "
+                             "to follow them and answer from your phone?", "yes",
+                   [{"value": "yes", "label": "Yes"}, {"value": "no", "label": "No"}]),
+            ],
+            "command": "nodehop config set unattended {mode} && nodehop config set remote_control {remote_bool}",
+            "fill": {"remote_bool": {"remote=yes": "true", "remote=no": "false"}},
         })
 
     # 6. check --------------------------------------------------------------------------
