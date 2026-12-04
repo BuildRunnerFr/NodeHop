@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
 from nodehop import gui
-from nodehop.config import Config, Peer, Project, home_dir
+from nodehop.config import Config, Project, home_dir
 from nodehop.modules import get_module
 from nodehop.modules.base import Module
 from nodehop.runner import Runner
@@ -603,7 +603,7 @@ class NodeHop:
             return []
         back = self.reclaim(attempts=attempts, wait=wait)
         # Work stopped for a sleep handoff that never went through: start it again here.
-        for name, project in self.config.projects.items():
+        for name in self.config.projects:
             if self.owner(name) == self.me and self.state.get(name).get("paused_for_sleep"):
                 self._record(name, paused_for_sleep=False)
                 self.start(name, resume=True)
