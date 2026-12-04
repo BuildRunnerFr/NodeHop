@@ -1,0 +1,15 @@
+name: Feature request
+description: An idea to make NodeHop more useful
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like NodeHop to do?
+      description: The situation you are in and what is missing.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How you imagine it
