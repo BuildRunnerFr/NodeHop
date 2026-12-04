@@ -1,6 +1,8 @@
 # Installing NodeHop — instructions for an AI agent
 
-You were asked to install NodeHop on the person's machines. You are **not**
+You were asked to install NodeHop on the person's machines. The usual setup:
+the **primary** is the Mac the person works on (a laptop), the **server** is an
+always-on Mac (e.g. a Mac mini) or a Linux server, often without a screen. You are **not**
 developing NodeHop (ignore CLAUDE.md, it is for contributors). Follow these
 steps; each is safe to re-run.
 
@@ -30,7 +32,7 @@ Python 3.9+, `ssh`, `rsync`, `tmux`, Claude Code logged in.
 command -v brew || echo "Homebrew missing: ask the person to install it (https://brew.sh)"
 brew list tmux >/dev/null 2>&1 || brew install tmux
 brew list pipx >/dev/null 2>&1 || brew install pipx
-# Linux (Debian/Ubuntu; dnf/pacman elsewhere) — needs sudo, so ask the person
+# Linux (usually the server; Debian/Ubuntu shown, dnf/pacman elsewhere) — needs sudo, so ask the person
 sudo apt install -y tmux rsync pipx openssh-client
 # both
 command -v claude || echo "Claude Code missing: ask the person to install it and log in once"

@@ -63,10 +63,11 @@ def plan(runner: Runner, cfg: Optional[Config] = None, checks: Optional[List[dic
     step("machine", "Set up this machine", cfg is not None, lambda: {
         "why": "NodeHop needs a name and a role for this machine.",
         "questions": [
-            _q("role", "Is this the main machine you work on and close (primary), or the always-on machine "
+            _q("role", "Is this the machine you work on and close (primary), or the always-on machine "
                        "that takes over (server)?", "primary",
-               [{"value": "primary", "label": "Primary: the laptop I work on"},
-                {"value": "server", "label": "Server: always on, takes over while the laptop sleeps"}]),
+               [{"value": "primary", "label": "Primary: the Mac I work on (usually a laptop)"},
+                {"value": "server", "label": "Server: always on (a Mac mini or a Linux server), takes over "
+                                            "while the laptop sleeps"}]),
             _q("name", "Short name for this machine?", _computer_name(runner)),
         ],
         "command": "nodehop setup --name {name} {role_flag} --json",
