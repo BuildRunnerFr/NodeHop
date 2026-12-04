@@ -151,6 +151,8 @@ class Job:
         return found[-1] if found else None
 
     def load(self, reader: Optional[Callable[[str], Any]] = None) -> Optional[Dict[str, Any]]:
+        """Load the latest checkpoint. torch.load / pickle run code stored in the file:
+        only load checkpoints your own jobs wrote."""
         path = self.latest()
         if not path:
             return None

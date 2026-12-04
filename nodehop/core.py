@@ -428,6 +428,10 @@ class NodeHop:
         """Keep this machine's copy of a project (files + conversation) before it is overwritten."""
         project = self.config.project(name)
         dest = home_dir() / "backups" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}"
+        n = 2
+        while dest.exists():  # two backups in the same second
+            dest = dest.with_name(f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{n}")
+            n += 1
         if self.runner.dry_run:
             self.runner.log(f"[dry-run] would back up {name} to {dest}")
             return dest
@@ -442,6 +446,12 @@ class NodeHop:
         (dest / "WHY.txt").parent.mkdir(parents=True, exist_ok=True)
         (dest / "WHY.txt").write_text(why + "\n")
         self.runner.log(f"{name}: kept a copy of this machine's version in {dest}")
+        # Backups hold full copies of the project (secrets included): do not let them pile up.
+        others = sorted((p for p in dest.parent.glob(f"{name}-*") if p.is_dir() and p != dest),
+                        key=lambda p: p.stat().st_mtime)
+        keep_others = max(0, self.config.backups_keep - 1)
+        for stale in others[:len(others) - keep_others]:
+            shutil.rmtree(stale, ignore_errors=True)
         return dest
 
     def ask_person(self, name: str) -> None:

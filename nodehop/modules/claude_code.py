@@ -284,6 +284,9 @@ class ClaudeCodeModule(Module):
 
     def command(self, project: Project, meta: dict, resume: bool) -> List[str]:
         argv = [self.config.claude_bin, *self.config.claude_args]
+        if self.config.remote_control:
+            # Visible in the Claude app as "<project> · <machine>": follow it, answer it from anywhere.
+            argv += ["--remote-control", f"{project.name} · {self.config.machine}"]
         if not resume:
             return argv
         session_id = meta.get("session_id")

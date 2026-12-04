@@ -439,6 +439,26 @@ class ReconcileTests(Base):
         self.assertEqual(self.hop().owner("app"), "macbook")  # pulled back
         self.assertTrue(self.runner.find(["rsync"]))
 
+    def test_backups_do_not_pile_up(self):
+        hop = self.hop()
+        self.cfg.backups_keep = 2
+        made = []
+        for i in range(4):
+            dest = hop.backup("app", f"round {i}")
+            os.utime(dest, (time.time() + i, time.time() + i))
+            made.append(dest)
+        left = sorted(p.name for p in (self.tmp / "nh" / "backups").glob("app-*"))
+        self.assertEqual(left, sorted(p.name for p in made[-2:]))
+
+    def test_remote_control_and_auto_mode(self):
+        from nodehop.modules.claude_code import ClaudeCodeModule
+
+        self.cfg.remote_control = True
+        self.cfg.claude_args = ["--permission-mode", "auto"]
+        argv = ClaudeCodeModule(self.cfg, self.runner).command(self.cfg.project("app"), {"session_id": "s", "was_busy": False}, True)
+        self.assertEqual(argv[:5], ["claude", "--permission-mode", "auto", "--remote-control", "app · macbook"])
+        self.assertEqual(argv[-2:], ["--resume", "s"])
+
     def test_server_side_abandon_keeps_its_work_aside(self):
         mini = self.hop("macmini")
         mini.state.update("app", owner="macmini", reason="failover")
@@ -693,6 +713,8 @@ class OnboardTests(Base):
             self.assertEqual(Config.load().claude_args, ["--model", "sonnet", "--permission-mode", "acceptEdits"])
             cli.main(["config", "set", "unattended", "default"])
             self.assertEqual(Config.load().claude_args, ["--model", "sonnet"])
+            cli.main(["config", "set", "unattended", "auto"])
+            self.assertEqual(Config.load().claude_args, ["--model", "sonnet", "--permission-mode", "auto"])
             self.assertEqual(cli.main(["config", "set", "failover_minutes", "3"]), 0)
         self.assertEqual(Config.load().failover_minutes, 3)
         self.assertEqual(cli.main(["config", "set", "nope", "1"]), 1)
@@ -1033,10 +1055,10 @@ class PairingTests(unittest.TestCase):
         self.assertFalse(pairing.authorize("macmini", "ssh-ed25519 KEY1", path=self.auth))
         self.assertTrue(pairing.authorize("macmini", "ssh-ed25519 KEY2", path=self.auth))  # replaced
         lines = self.auth.read_text().splitlines()
-        self.assertEqual(lines, ["ssh-rsa MINE me@laptop", "ssh-ed25519 KEY2 nodehop-peer:macmini"])
+        self.assertEqual(lines, ["ssh-rsa MINE me@laptop", "restrict ssh-ed25519 KEY2 nodehop-peer:macmini"])
         self.auth.write_text("ssh-rsa MINE me@laptop\nssh-ed25519 KEY3 nodehop-macmini\n")  # left by ssh-copy-id
         pairing.authorize("macmini", "ssh-ed25519 KEY3", path=self.auth)
-        self.assertEqual(self.auth.read_text().splitlines(), ["ssh-rsa MINE me@laptop", "ssh-ed25519 KEY3 nodehop-peer:macmini"])
+        self.assertEqual(self.auth.read_text().splitlines(), ["ssh-rsa MINE me@laptop", "restrict ssh-ed25519 KEY3 nodehop-peer:macmini"])
         pairing.authorize("macmini", "ssh-ed25519 KEY2", path=self.auth)
         self.assertEqual(self.auth.stat().st_mode & 0o777, 0o600)
         self.assertTrue(pairing.is_authorized("macmini", path=self.auth))

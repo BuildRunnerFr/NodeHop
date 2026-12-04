@@ -54,12 +54,15 @@ def authorize(peer: str, pubkey: str, dry_run: bool = False, path: Optional[Path
     kind_and_key = " ".join(pubkey.split()[:2])
     if len(kind_and_key.split()) != 2 or not kind_and_key.startswith(("ssh-", "ecdsa-")):
         raise ConfigError("the token holds no valid public key")
-    line = f"{kind_and_key} {KEY_TAG}{peer}"
+    # `restrict`: no port, agent or X11 forwarding, no terminal, no ~/.ssh/rc. NodeHop only runs
+    # non-interactive commands (nodehop, rsync, tmux), so it needs none of them.
+    line = f"restrict {kind_and_key} {KEY_TAG}{peer}"
     existing = path.read_text().splitlines() if path.exists() else []
     # Drop older copies of this key: tagged ones, and the untagged copy `ssh-copy-id` leaves.
     new = [
         l for l in existing
-        if not l.endswith(f" {KEY_TAG}{peer}") and not (l.startswith(kind_and_key + " nodehop-") or l == kind_and_key)
+        if not l.endswith(f" {KEY_TAG}{peer}")
+        and not (l.startswith(kind_and_key + " nodehop-") or l == kind_and_key)  # left by ssh-copy-id
     ] + [line]
     if new == existing:
         return False
