@@ -890,6 +890,13 @@ class UninstallTests(Base):
         self.assertLess(first_ssh, kill)
         self.assertTrue((self.home / ".ssh" / "nodehop_ed25519").exists())
 
+    def test_everywhere_copes_with_an_older_nodehop_over_there(self):
+        self.runner.answers.append(("python3 -m nodehop uninstall", 0, "{}"))  # the copy sent over
+        self.runner.answers.append((" uninstall --yes --json", 2, "invalid choice: 'uninstall'"))  # its own, too old
+        report = self.run_it(everywhere=True)
+        self.assertIn("uninstalled on macmini", report["done"])
+        self.assertTrue(any(c[0] == "rsync" and c[-1].endswith(".cache/nodehop-uninstall/") for c in self.runner.calls))
+
     def test_dry_run_changes_nothing(self):
         self.runner.dry_run = True
         self.run_it()
