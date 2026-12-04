@@ -4,6 +4,15 @@ All notable changes to NodeHop. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Documentation
+
+- README: a "Before you start" section listing the only things to prepare on
+  both machines (agent installed and signed in, SSH on the always-on machine,
+  Tailscale); same list in AGENT_SETUP.md.
+- FAQ: closing the lid on battery works as on power.
+
 ## [0.2.0] — 2026-12-04
 
 First version validated on real machines (a MacBook and a Mac mini over

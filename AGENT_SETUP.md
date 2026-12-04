@@ -28,6 +28,15 @@ start an agent over there.
 Python 3.9+, `ssh`, `rsync`, `tmux`, and the person's agent: Claude Code
 and/or Codex, signed in.
 
+What the person prepares themselves, on **both machines**, before you start
+(check it with them; do the rest yourself):
+
+- Claude Code (or Codex) installed, signed in with their account, and opened
+  once. NodeHop never moves a login between machines.
+- On the always-on machine, an SSH server (Remote Login on macOS,
+  `openssh-server` on Linux).
+- Tailscale, recommended, signed in to the same account on both.
+
 ```sh
 # macOS
 command -v brew || echo "Homebrew missing: ask the person to install it (https://brew.sh)"
