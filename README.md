@@ -184,6 +184,15 @@ machine. Adding another agent is one module: see [CONTRIBUTING.md](CONTRIBUTING.
 `~/.codex/sessions`) are not public APIs and may change. NodeHop keeps each
 agent's details in its own module.
 
+## Uninstall
+
+```sh
+nodehop uninstall --everywhere   # from the laptop: this machine and the paired ones
+```
+
+It removes NodeHop's background jobs, app, keys, config, backups and logs, then
+the program itself. Your projects, your agents and their conversations stay.
+
 ## Contributing
 
 Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md)
