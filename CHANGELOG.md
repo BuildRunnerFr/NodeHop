@@ -4,7 +4,9 @@ All notable changes to NodeHop. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.1] — 2026-12-05
+
+Bugs found in a review before the public launch, and packaging.
 
 ### Fixed
 
@@ -139,5 +141,5 @@ PyTorch training job.
 - First version: hand off Claude Code sessions from a MacBook to a Mac mini when
   the lid closes, and back.
 
-[Unreleased]: https://github.com/BuildRunnerFr/NodeHop/compare/v0.2.0...HEAD
+[0.2.1]: https://github.com/BuildRunnerFr/NodeHop/releases/tag/v0.2.1
 [0.2.0]: https://github.com/BuildRunnerFr/NodeHop/releases/tag/v0.2.0
