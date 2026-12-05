@@ -4,6 +4,41 @@ All notable changes to NodeHop. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Two folders with the same name (`~/work/a/api`, `~/work/b/api`) no longer become
+  one project, the second replacing the first on the server: `nodehop on` and
+  `nodehop project add` refuse and ask for `--name`.
+- A project whose name holds a dot or a colon (`example.com`) could not be stopped
+  or handed off: tmux renames such sessions, and NodeHop looked for the old name.
+- A project that cannot be copied (folder deleted, unreadable file) no longer keeps
+  the laptop from telling the server it is alive: the others are still copied, the
+  heartbeat is sent, and the sync reports which project failed. Before, the server
+  started a fallback after 2 minutes although the laptop was awake.
+- Paths with spaces or accents failed with rsync 3.2.4 and later (Homebrew's, any
+  recent Linux): the quotes NodeHop adds for the remote shell ended up in the path.
+- The first copy of a project to a machine whose folder already holds files (another
+  clone, an unrelated folder of the same name) now keeps those files in a backup
+  instead of replacing them.
+- Pruning a project's backups also removed those of projects whose name starts the
+  same way (`app` and `app-web`).
+- A handoff whose answer got lost (the laptop fell asleep, the network dropped) is
+  no longer taken for a failed one: the laptop asks the other machine before it
+  restarts the agent here or sends the work again.
+- `on-wake` and the 30 s sync could both settle the same fallback, leaving a project
+  that neither machine would give back: they now decide one at a time, on fresh state.
+- The agent briefed after "keep both" is pointed at the right conversation folder for
+  Codex, and at none for a plain command.
+
+### Changed
+
+- Onboarding still asks whether to turn Remote Control on, but no longer preselects
+  "yes": it stays off, as the README and SECURITY.md say, unless you answer yes.
+  AGENT_SETUP.md tells agents to put the question to the person, never to answer it.
+- README: `pipx install nodehop` (NodeHop is on PyPI).
+
 ## [0.2.0] — 2026-12-04
 
 First version validated on real machines (a MacBook and a Mac mini over
