@@ -115,6 +115,12 @@ python3 -m unittest discover -s tests -v
   does not set it): `doctor` checks it.
 - The remote shell may be zsh: an argument starting with `=` or `~` gets
   expanded unless quoted.
+- rsync 3.2.4+ escapes remote paths itself, older rsync and macOS's openrsync do
+  not: NodeHop quotes them and sets `RSYNC_OLD_ARGS=1` so one form works everywhere.
+- tmux turns `.` and `:` into `_` in session names and reads them as separators
+  in a target: session names go through `session_key`, never the bare project name.
+- `locked()` is not re-entrant (a second `flock` in the same process waits for
+  the first): never call `pull` or `handoff` while holding it.
 - `ssh-copy-id` can wrongly decide a key is installed when ssh-agent offers
   another one: use `-f`.
 - AppleScript reserves words such as `kind`; the macOS window is written in
