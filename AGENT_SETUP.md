@@ -15,6 +15,9 @@ start an agent over there.
 - Talk to the person in their language. Ask the questions NodeHop gives you;
   use your question tool if you have one, with the `choices` it lists and the
   `default` preselected.
+- The `unattended` step is the person's decision, not yours: always put both of
+  its questions to them (permission mode, and Remote Control, which is off
+  unless they say yes). Never answer them yourself.
 - Never type, ask for, or store a password. The only password ever needed is
   typed by the person into `ssh-copy-id`, in their own terminal.
 - Anything starting with `sudo`, and turning on Remote Login / an SSH server,

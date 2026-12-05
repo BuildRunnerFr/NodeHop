@@ -34,8 +34,9 @@ All notable changes to NodeHop. The format follows
 
 ### Changed
 
-- Onboarding no longer suggests turning Remote Control on: it stays off, as the
-  README and SECURITY.md say, unless you answer yes.
+- Onboarding still asks whether to turn Remote Control on, but no longer preselects
+  "yes": it stays off, as the README and SECURITY.md say, unless you answer yes.
+  AGENT_SETUP.md tells agents to put the question to the person, never to answer it.
 - README: `pipx install nodehop` (NodeHop is on PyPI).
 
 ## [0.2.0] — 2026-12-04
