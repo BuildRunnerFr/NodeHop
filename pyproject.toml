@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "nodehop"
-version = "0.2.0"
+dynamic = ["version"]
 description = "Close your laptop, your agents keep working: hand off Claude Code sessions and training jobs between your machines."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dependencies = []
 keywords = ["claude-code", "ai-agents", "handoff", "tmux", "ssh", "tailscale", "machine-learning", "checkpoint"]
@@ -15,7 +16,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
@@ -36,6 +36,9 @@ Changelog = "https://github.com/BuildRunnerFr/NodeHop/blob/main/CHANGELOG.md"
 
 [project.scripts]
 nodehop = "nodehop.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "nodehop.__version__" }  # the one place the version is written
 
 [tool.setuptools.packages.find]
 include = ["nodehop*"]

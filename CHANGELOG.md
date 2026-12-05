@@ -37,7 +37,11 @@ All notable changes to NodeHop. The format follows
 - Onboarding still asks whether to turn Remote Control on, but no longer preselects
   "yes": it stays off, as the README and SECURITY.md say, unless you answer yes.
   AGENT_SETUP.md tells agents to put the question to the person, never to answer it.
-- README: `pipx install nodehop` (NodeHop is on PyPI).
+- Installation by hand from PyPI: `pipx install nodehop` (README, PyPI badge).
+- The version is written in one place, `nodehop/__init__.py`; `pyproject.toml`
+  reads it from there.
+- Packaging follows the current standard for the license (an SPDX expression
+  and `license-files`), which setuptools will require from February 2027.
 
 ## [0.2.0] — 2026-12-04
 
@@ -135,4 +139,5 @@ PyTorch training job.
 - First version: hand off Claude Code sessions from a MacBook to a Mac mini when
   the lid closes, and back.
 
+[Unreleased]: https://github.com/BuildRunnerFr/NodeHop/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/BuildRunnerFr/NodeHop/releases/tag/v0.2.0
