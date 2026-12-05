@@ -89,7 +89,7 @@ that needs `sudo`. Details for agents: [AGENT_SETUP.md](AGENT_SETUP.md).
 ### By hand
 
 ```sh
-pipx install git+https://github.com/BuildRunnerFr/NodeHop
+pipx install nodehop
 nodehop onboard          # the same questions, with arrow-key menus
 ```
 

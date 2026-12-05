@@ -43,6 +43,20 @@ class ConfigError(Exception):
     pass
 
 
+def session_key(name: str) -> str:
+    """The part of a project's name tmux keeps in a session name: it turns "." and ":" into "_"
+    when it creates a session, and reads them as window/pane separators in a target."""
+    return name.replace(".", "_").replace(":", "_")
+
+
+def check_project_name(name: str) -> str:
+    """A project's name is also a folder name (inbox, backups) and an argument on the other machine."""
+    if (not name or name in (".", "..") or name.startswith("-")
+            or any(c in "/\\" or ord(c) < 32 for c in name)):
+        raise ConfigError(f"'{name}' cannot be a project name: pass --name with a plain one (letters, digits, - _ .)")
+    return name
+
+
 @dataclass
 class Peer:
     name: str
@@ -121,6 +135,20 @@ class Config:
         if name not in self.projects:
             known = ", ".join(sorted(self.projects)) or "none"
             raise ConfigError(f"unknown project '{name}' (known projects: {known})")
+        return self.projects[name]
+
+    def add_project(self, name: str, path: str, module: str = "claude-code") -> Project:
+        """Register a folder under `name`, refusing to take the name of another folder's project."""
+        check_project_name(name)
+        known = self.projects.get(name)
+        if known is not None and os.path.normpath(known.path) != os.path.normpath(path):
+            raise ConfigError(f"a project named '{name}' already exists ({known.path}): "
+                              f"pass --name to give {path} another name")
+        for other in self.projects:
+            if other != name and session_key(other) == session_key(name):
+                raise ConfigError(f"'{name}' is too close to the project '{other}' (same tmux session name): "
+                                  f"pass --name to give {path} another name")
+        self.projects[name] = Project(name=name, path=path, module=module)
         return self.projects[name]
 
     def ssh_key_path(self) -> Path:
