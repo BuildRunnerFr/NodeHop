@@ -57,9 +57,6 @@ pipx install --force ~/.local/share/nodehop-src
 nodehop --version
 ```
 
-(While the repository is private, clone it with `gh repo clone BuildRunnerFr/NodeHop
-~/.local/share/nodehop-src`; `gh` must be logged in with access.)
-
 ## 3. Let NodeHop drive: the onboarding loop
 
 ```sh
@@ -107,7 +104,7 @@ What the steps do, so you can explain them:
 | `pair` | `nodehop deploy`: installs NodeHop on the other machine over SSH, sets it up with the opposite role, pairs both, and installs its background job (the fallback watcher) |
 | `hooks` | this machine's background jobs (primary: sleep/wake hooks with SleepWatcher on macOS, pre-sync every 30 s) |
 | `projects` | `nodehop on <folder>`: which project to protect (Claude Code, or a long command such as a training script) |
-| `unattended` | may a resumed Claude Code accept file edits with nobody there |
+| `unattended` | how a resumed agent handles permission prompts with nobody there (`auto`, `acceptEdits` or `default`), and whether its sessions show in the Claude app (Remote Control, off unless the person says yes) |
 | `check` | `nodehop doctor`: relay every `fail` with its `fix`; this is where onboarding ends |
 
 ### When `pair` fails
