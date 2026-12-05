@@ -186,7 +186,7 @@ def parse_token(token: str) -> dict:
     try:
         info = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
     except ValueError as exc:
-        raise ConfigError(f"damaged token: {exc}")
+        raise ConfigError(f"damaged token: {exc}") from exc
     for field in ("name", "user", "hosts", "key"):
         if not info.get(field):
             raise ConfigError(f"damaged token: missing {field}")

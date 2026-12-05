@@ -12,7 +12,23 @@ permissions:
 # macOS runners are free on public repositories only: while the repository is
 # private they never start, so the macOS jobs run once it is public.
 
+# Actions are pinned to a commit (the version is in the comment); Dependabot
+# proposes updates (.github/dependabot.yml).
+
 jobs:
+  lint:
+    name: Ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - name: Lint (rules in ruff.toml)
+        run: |
+          python -m pip install --quiet ruff==0.17.6
+          ruff check --output-format=github .
+
   test:
     name: ${{ matrix.os }} · Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
@@ -22,8 +38,8 @@ jobs:
         os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         python: ["3.10", "3.13"]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: ${{ matrix.python }}
       - name: Unit tests
@@ -41,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     container: python:3.9-slim
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
       - name: Unit tests
         run: python -m unittest discover -s tests -v
 
@@ -51,7 +67,7 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
       - name: Unit tests with /usr/bin/python3
         run: |
           /usr/bin/python3 --version

@@ -262,7 +262,7 @@ def dialog_text(report: dict) -> str:
         for label, value in side_lines(p, report["since"], now):
             out.append(f"{label}: {value}")
         out.append("")
-    out.append(f"The version you do not keep is saved in a backup folder, nothing is deleted.")
+    out.append("The version you do not keep is saved in a backup folder, nothing is deleted.")
     return "\n".join(out)
 
 
@@ -295,7 +295,6 @@ def window_request(report: dict) -> dict:
 
 def ask_conflict(report: dict) -> bool:
     """Show the conflict window (macOS app, or Linux notification/zenity). Non-blocking."""
-    title = f"Two agents on {report['project']}"
     try:
         if os_name() == "macos":
             app = ensure_app()

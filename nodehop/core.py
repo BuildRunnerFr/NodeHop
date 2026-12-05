@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
 from nodehop import gui
-from nodehop.config import Config, Peer, Project, check_project_name, home_dir
+from nodehop.config import Config, Project, check_project_name, home_dir
 from nodehop.modules import get_module
 from nodehop.modules.base import Module
 from nodehop.runner import CommandError, Runner

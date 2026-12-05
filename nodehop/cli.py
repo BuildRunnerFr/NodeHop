@@ -315,7 +315,7 @@ def cmd_resolve(args, hop: NodeHop) -> int:
                 "Which one do you keep?",
                 [f"Keep {here}", f"Keep {there}", f"Keep {here} + give it {there}'s work", "Decide later"],
                 [f"{there}'s version is set aside in a backup", f"{here}'s version is set aside in a backup",
-                 f"the agent compares both and brings in what is useful", "both stay paused/as they are"],
+                 "the agent compares both and brings in what is useful", "both stay paused/as they are"],
             )
             keep = ["here", "there", "merge", None][pick]
         if not keep:
