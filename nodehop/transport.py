@@ -9,6 +9,7 @@ the receiver where each project lives there (`nodehop prepare`).
 from __future__ import annotations
 
 import json
+import os
 import shlex
 from pathlib import Path
 from typing import List, Optional, Sequence
@@ -72,7 +73,7 @@ class SSHTransport:
         result = self.nodehop("ping", check=False, timeout=20, mutating=False)
         return result.returncode == 0
 
-    def prepare(self, name: str, module: str, origin_path: str, origin_home: str) -> dict:
+    def prepare(self, name: str, module: str, origin_path: str, origin_home: str, timeout: float = 60) -> dict:
         """Ask the peer where `name` lives there (registering it if new) and where its inbox is.
 
         Runs even in dry-run (passing -n along) so the plan shows real paths.
@@ -80,8 +81,15 @@ class SSHTransport:
         args = ["prepare", name, "--module", module, "--origin-path", origin_path, "--origin-home", origin_home]
         if self.runner.dry_run:
             args = ["-n", *args]
-        result = self.nodehop(*args, timeout=60, mutating=False)
+        result = self.nodehop(*args, timeout=timeout, mutating=False)
         return json.loads(result.stdout.strip().splitlines()[-1])
+
+    def _rsync(self, argv: Sequence[str], timeout: float) -> None:
+        # The remote paths below are quoted for the remote shell, which is what rsync before
+        # 3.2.4 and openrsync (macOS) need. Newer rsync escapes them itself, and the quotes
+        # would then end up in the path: ask it for the old behaviour, so one form works everywhere.
+        os.environ["RSYNC_OLD_ARGS"] = "1"
+        self.runner.run(argv, timeout=timeout)
 
     def push_dir(self, local: Path, remote: str, delete: bool, excludes: Sequence[str] = (),
                  timeout: float = 1800) -> None:
@@ -92,9 +100,9 @@ class SSHTransport:
         if delete:
             argv.append("--delete-after")
         argv += [f"--exclude={pattern}" for pattern in excludes]
-        # The remote side of (open)rsync splits paths on spaces: quote them.
+        # The remote shell splits paths on spaces: quote them (see _rsync).
         argv += ["-e", shlex.join(["ssh", *self.opts]), f"{local}/", f"{self.peer.destination}:{shlex.quote(remote + '/')}"]
-        self.runner.run(argv, timeout=timeout)
+        self._rsync(argv, timeout)
 
     def pull_dir(self, remote: str, local: Path, delete: bool, excludes: Sequence[str] = ()) -> None:
         """Copy a directory of the peer into `local` (the reverse of push_dir)."""
@@ -104,4 +112,4 @@ class SSHTransport:
             argv.append("--delete-after")
         argv += [f"--exclude={pattern}" for pattern in excludes]
         argv += ["-e", shlex.join(["ssh", *self.opts]), f"{self.peer.destination}:{shlex.quote(remote + '/')}", f"{local}/"]
-        self.runner.run(argv, timeout=1800)
+        self._rsync(argv, 1800)

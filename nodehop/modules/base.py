@@ -21,7 +21,7 @@ import shutil
 from pathlib import Path
 from typing import List, Tuple
 
-from nodehop.config import Config, Project
+from nodehop.config import Config, Project, session_key
 from nodehop.runner import Runner
 from nodehop.system import has_systemd_run, os_name
 
@@ -89,7 +89,8 @@ class Module:
     # ---- shared tmux lifecycle --------------------------------------------
     @staticmethod
     def session(project: Project) -> str:
-        return f"nh-{project.name}"
+        # Not the bare name: `-t =nh-example.com` would never be found (see session_key).
+        return "nh-" + session_key(project.name)
 
     def is_running(self, project: Project) -> bool:
         result = self.runner.run(tmux("has-session", "-t", f"={self.session(project)}"), check=False, mutating=False)
