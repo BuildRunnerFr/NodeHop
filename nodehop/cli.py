@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from nodehop import __version__, deploy, doctor, hooks, pairing, ui
-from nodehop.config import DEFAULT_EXTRA_PATH, Config, ConfigError, Peer, Project
+from nodehop.config import DEFAULT_EXTRA_PATH, Config, ConfigError, Peer
 from nodehop.core import NodeHop
 from nodehop.modules import MODULES
 from nodehop.modules.base import tmux as tmux_argv
@@ -228,7 +228,7 @@ def cmd_project(args, cfg: Config) -> int:
         if path in (Path("/"), Path.home()) or len(path.parts) < 3:
             raise ConfigError(f"refusing to track {path}: pick a project folder, not a top-level one")
         name = args.name or path.name
-        cfg.projects[name] = Project(name=name, path=str(path), module=args.module)
+        cfg.add_project(name, str(path), module=args.module)
         print(f"tracking {name} -> {path} ({args.module})")
     else:
         cfg.projects.pop(args.name, None)
@@ -253,7 +253,7 @@ def cmd_on_off(args, cfg: Config, runner: Runner) -> int:
         if not path.is_dir() or path in (Path("/"), Path.home()) or len(path.parts) < 3:
             raise ConfigError(f"{args.target}: not a project of NodeHop, nor a project folder")
         name = args.name or path.name
-        cfg.projects[name] = Project(name=name, path=str(path))
+        cfg.add_project(name, str(path))
     if name is None:
         raise ConfigError(f"{args.target}: not a project of NodeHop")
     cfg.projects[name].active = args.command == "on"
@@ -274,7 +274,7 @@ def cmd_on_off(args, cfg: Config, runner: Runner) -> int:
         try:  # tell the server now: first copy, or "stop covering this one"
             hop.sync(cfg.target(), force_copy=args.command == "on")
         except Exception as exc:
-            print(f"(could not reach the server now: {exc}; the next sync will)")
+            print(f"(not copied to the server yet: {exc}; the next sync tries again)")
     return 0
 
 

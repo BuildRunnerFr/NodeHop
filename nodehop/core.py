@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import threading
 import time
@@ -10,10 +11,10 @@ from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
 from nodehop import gui
-from nodehop.config import Config, Peer, Project, home_dir
+from nodehop.config import Config, Peer, Project, check_project_name, home_dir
 from nodehop.modules import get_module
 from nodehop.modules.base import Module
-from nodehop.runner import Runner
+from nodehop.runner import CommandError, Runner
 from nodehop.state import State, locked
 from nodehop.transport import SSHTransport
 
@@ -119,14 +120,23 @@ class NodeHop:
         meta.update({"was_running": was_running, "was_busy": was_busy, "reason": reason})
         if was_running:
             self.runner.log(f"{project.name}: agent was {'working' if was_busy else 'idle'}")
+        asked = False
         try:
             self._push(project, module, meta, transport, deadline)
+            asked = True
             transport.nodehop("receive", project.name, "--from", self.me, "--meta", json.dumps(meta))
             if self.runner.dry_run:
                 self.runner.log(f"{project.name}: [dry-run] would now run on {target}")
                 return True
         except Exception as exc:  # leave the work where it was rather than lose it
             self.runner.log(f"{project.name}: handoff to {target} failed: {exc}")
+            if asked and self._no_answer(exc) and self._took_it(project, transport, target):
+                # Only the answer got lost: restarting here, or sending the work again,
+                # would put a second agent next to the one already running over there.
+                self._record(project.name, owner=target, origin=self.me, reason=reason,
+                             session_id=meta.get("session_id"), paused_for_sleep=False)
+                self.runner.log(f"{project.name}: {target} did receive it, now running there")
+                return True
             if reason == "sleep" and self._resume_from_last_copy(project, transport, target, meta):
                 return True
             if was_running and reason != "sleep":
@@ -138,6 +148,22 @@ class NodeHop:
                      session_id=meta.get("session_id"), paused_for_sleep=False)
         self.runner.log(f"{project.name}: now running on {target}")
         return True
+
+    @staticmethod
+    def _no_answer(exc: Exception) -> bool:
+        """The connection dropped or timed out (ssh: 255, our timeout: 124), as opposed to the
+        other machine answering that it could not do it."""
+        return isinstance(exc, CommandError) and exc.result.returncode in (124, 255)
+
+    def _took_it(self, project: Project, transport: SSHTransport, target: str) -> bool:
+        """After a `receive` that failed from here: did the target become the owner all the same?"""
+        if self.runner.dry_run:
+            return False
+        try:
+            where = transport.prepare(project.name, project.module, project.path, str(Path.home()), timeout=15)
+        except Exception:
+            return False
+        return where.get("owner") == target
 
     def _resume_from_last_copy(self, project: Project, transport: SSHTransport, target: str, meta: dict) -> bool:
         """Going to sleep, the newest state did not get through: let the target go on from its last full copy."""
@@ -171,6 +197,9 @@ class NodeHop:
         remote_path, remote_inbox = where["path"], where["inbox"]
         if remote_path != project.path:
             self.runner.log(f"{project.name}: {project.path} here -> {remote_path} on {transport.peer.name}")
+        if where.get("backup"):
+            self.runner.log(f"{project.name}: {remote_path} already held files on {transport.peer.name}: "
+                            f"kept there in {where['backup']}")
         transport.push_dir(Path(project.path), remote_path, delete=True, excludes=self.config.excludes, timeout=budget())
         for label, local in module.payload(project, meta):
             # --delete keeps the inbox an exact copy, so nothing stale gets re-imported.
@@ -179,7 +208,9 @@ class NodeHop:
     # ---- prepare (target side, called over SSH before files are sent) --------
     def prepare(self, name: str, module: str, origin_path: str, origin_home: Optional[str]) -> dict:
         """Say where `name` lives on this machine, registering it if it is new here."""
+        check_project_name(name)
         path = self.config.local_path_for(name, origin_path, origin_home)
+        where = {"path": path, "inbox": str(self.inbox(name)), "machine": self.me}
         if name not in self.config.projects:
             self.config.projects[name] = Project(name=name, path=path, module=module)
             if self.runner.dry_run:
@@ -187,7 +218,23 @@ class NodeHop:
             else:
                 self.config.save()
                 self.runner.log(f"{name}: new project here, tracked at {path}")
-        return {"path": path, "inbox": str(self.inbox(name)), "machine": self.me}
+            kept = self._set_aside_existing(name, f"what was in {path} on {self.me} before NodeHop first copied "
+                                                  f"the project '{name}' there")
+            if kept:
+                where["backup"] = str(kept)
+        where["owner"] = self.owner(name)
+        return where
+
+    def _set_aside_existing(self, name: str, why: str) -> Optional[Path]:
+        """A project new to this machine is about to be copied over a folder that already
+        holds files (another clone, an unrelated folder of the same name): keep them."""
+        folder = Path(self.config.project(name).path)
+        try:
+            if not folder.is_dir() or not any(folder.iterdir()):
+                return None
+        except OSError:
+            return None
+        return self.backup(name, why)
 
     # ---- receive (target side, called over SSH) -----------------------------
     def receive(self, name: str, origin: str, meta: Dict) -> None:
@@ -240,6 +287,8 @@ class NodeHop:
             path = self.config.local_path_for(name, meta["path"], meta.get("home"))
             self.config.projects[name] = Project(name=name, path=path, module=meta.get("module", "claude-code"))
             self.config.save()
+            self._set_aside_existing(name, f"what was in {path} on {self.me} before NodeHop first copied "
+                                           f"the project '{name}' there from {owner}")
         project = self.config.project(name)
         module = self.module(project)
         try:
@@ -337,20 +386,30 @@ class NodeHop:
         beater = threading.Thread(target=keep_beating, daemon=True)
         if copy_due:
             beater.start()
-        with locked(role="sync"):
-            for name in self.active_here():
-                project = self.config.project(name)
-                module = self.module(project)
-                running = module.is_running(project)
-                busy = running and module.is_busy(project)
-                if copy_due:
-                    meta = module.snapshot(project)
-                    meta.update({"was_running": running, "was_busy": busy, "copied": True})
-                    self._push(project, module, meta, transport)
-                else:
+        failed: Dict[str, str] = {}
+        try:
+            with locked(role="sync"):
+                for name in self.active_here():
+                    project = self.config.project(name)
+                    module = self.module(project)
+                    running = module.is_running(project)
+                    busy = running and module.is_busy(project)
                     meta = {"was_running": running, "was_busy": busy, "copied": False}
-                metas[name] = meta
-        stop_beating.set()
+                    if copy_due:
+                        try:
+                            full = module.snapshot(project)
+                            full.update({"was_running": running, "was_busy": busy, "copied": True})
+                            self._push(project, module, full, transport)
+                            meta = full
+                        except Exception as exc:
+                            # One project that cannot be copied (folder gone, unreadable file) must not
+                            # keep the others from being copied, nor this machine from saying "alive":
+                            # the server would start a fallback while we are awake and working.
+                            failed[name] = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+                            self.runner.log(f"{name}: not copied to {target}: {exc}")
+                    metas[name] = meta
+        finally:
+            stop_beating.set()
         if copy_due and not self.runner.dry_run:
             self.state.update_local(last_copy=now)
         # The heartbeat comes last: it vouches that the copies above are complete.
@@ -359,6 +418,9 @@ class NodeHop:
             for name, meta in metas.items():
                 if meta.get("copied"):
                     self.state.update(name, copied_at=now)
+        if failed:
+            raise RuntimeError("not copied to " + target + ": "
+                               + "; ".join(f"{name} ({why})" for name, why in sorted(failed.items())))
 
     # ---- fallback: the primary vanished without going to sleep -------------------
     def heartbeat(self, origin: str, metas: Dict[str, dict]) -> None:
@@ -447,7 +509,9 @@ class NodeHop:
         (dest / "WHY.txt").write_text(why + "\n")
         self.runner.log(f"{name}: kept a copy of this machine's version in {dest}")
         # Backups hold full copies of the project (secrets included): do not let them pile up.
-        others = sorted((p for p in dest.parent.glob(f"{name}-*") if p.is_dir() and p != dest),
+        # (Only this project's: "app-*" would also match the backups of "app-web".)
+        mine = re.compile(re.escape(name) + r"-\d{8}-\d{6}(-\d+)?")
+        others = sorted((p for p in dest.parent.iterdir() if p.is_dir() and p != dest and mine.fullmatch(p.name)),
                         key=lambda p: p.stat().st_mtime)
         keep_others = max(0, self.config.backups_keep - 1)
         for stale in others[:len(others) - keep_others]:
@@ -514,7 +578,8 @@ class NodeHop:
             transport.nodehop("abandon", name, "--to", self.me, timeout=120)
             self._record(name, conflict=None, reason="kept")
             if keep == "merge":
-                report = self.conflict_brief(name, peer, conflict.get("since"), result["other_version"])
+                labels = [label for label, _ in module.payload(project, meta)]
+                report = self.conflict_brief(name, peer, conflict.get("since"), result["other_version"], labels)
                 result["briefed"] = module.send_message(project, report)
             self.runner.log(f"{name}: kept {self.me}'s version" + (" and briefed it on " + peer + "'s work" if keep == "merge" else ""))
         elif keep == "there":
@@ -531,12 +596,13 @@ class NodeHop:
         return result
 
     @staticmethod
-    def conflict_brief(name: str, peer: str, since, other: str) -> str:
+    def conflict_brief(name: str, peer: str, since, other: str, labels: Iterable[str] = ("claude",)) -> str:
         when = time.strftime("%H:%M", time.localtime(since)) if since else "a while"
+        talk = "".join(f" and its conversation in {other}/{label}" for label in list(labels)[:1])
         return (
             f"NodeHop: while this machine was unreachable, another copy of you kept working on this task on "
             f"{peer} since {when}. The person chose to keep your version and give you the other one's work. "
-            f"Its full project is in {other}/project and its conversation in {other}/claude. Compare it with this "
+            f"Its full project is in {other}/project{talk}. Compare it with this "
             f"project (for example: diff -ru --exclude=.git {other}/project .), bring in what is useful without "
             f"redoing what is already done here, then carry on with the task."
         )
@@ -568,22 +634,33 @@ class NodeHop:
             return []
         back = []
         for name, claim in claims.items():
-            if name not in self.config.projects or self.owner(name) != self.me or self.in_conflict(name):
-                continue
-            project = self.config.project(name)
-            if self.module(project).is_running(project):
+            # on-wake and the 30 s sync both come here: decide under the lock, on the state as it
+            # is now, so the second one sees what the first one did instead of doing it again.
+            with locked():
+                self.state.reload()
+                if name not in self.config.projects or self.owner(name) != self.me or self.in_conflict(name):
+                    continue
+                project = self.config.project(name)
+                both_alive = self.module(project).is_running(project)
+                if both_alive:
+                    self._record(name, conflict={"peer": peer, "since": claim.get("since"),
+                                                 "copy_time": claim.get("copy_time"), "detected": time.time()})
+                else:
+                    self.runner.log(f"{name}: {peer} took over while this machine was down: its version wins")
+                    self.backup(name, f"version on {self.me} when {peer} had taken over (fallback)")
+                    self._record(name, owner=peer, origin=self.me, reason="failover")
+            if both_alive:
                 # Two agents worked in parallel. Pause the server's (the person is here) and ask.
                 self.runner.log(f"{name}: {peer} took over while this machine was unreachable and both agents "
                                 f"kept working: pausing {peer}'s, waiting for `nodehop resolve`")
-                transport.nodehop("pause", name, timeout=120)
-                self._record(name, conflict={"peer": peer, "since": claim.get("since"), "copy_time": claim.get("copy_time"),
-                                             "detected": time.time()})
+                try:
+                    transport.nodehop("pause", name, timeout=120)
+                except Exception:
+                    self._record(name, conflict=None)  # not paused: the next sync tries again
+                    raise
                 self.ask_person(name)
-                continue
-            self.runner.log(f"{name}: {peer} took over while this machine was down: its version wins")
-            self.backup(name, f"version on {self.me} when {peer} had taken over (fallback)")
-            self._record(name, owner=peer, origin=self.me, reason="failover")
-            back += self.pull([name])
+            else:
+                back += self.pull([name])  # takes the lock itself
         return back
 
     # ---- lid events ------------------------------------------------------------
@@ -605,11 +682,25 @@ class NodeHop:
         # Work stopped for a sleep handoff that never went through: start it again here.
         for name, project in self.config.projects.items():
             if self.owner(name) == self.me and self.state.get(name).get("paused_for_sleep"):
+                target = self._default_target()
+                if target and self._took_it(project, self.transport(target), target):
+                    # The handoff did go through and only its answer was lost when this machine
+                    # fell asleep: the work is over there, bring it home like any other.
+                    self._record(name, owner=target, origin=self.me, reason="sleep", paused_for_sleep=False)
+                    self.runner.log(f"{name}: {target} had received it at sleep after all")
+                    back += self.pull([name])
+                    continue
                 self._record(name, paused_for_sleep=False)
                 self.start(name, resume=True)
                 self.runner.log(f"{name}: the handoff at sleep did not happen, resumed here")
                 back.append(name)
         return back
+
+    def _default_target(self) -> Optional[str]:
+        try:
+            return self.config.target()
+        except Exception:
+            return None
 
     # ---- watcher (server): fallback when the primary goes silent --------------------
     def watch(self, once: bool = False) -> None:

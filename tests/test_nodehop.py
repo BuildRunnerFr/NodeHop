@@ -531,6 +531,145 @@ class SleepBudgetTests(Base):
             proc.kill()
 
 
+class ReviewFixTests(Base):
+    """Bugs found before the public launch: each one would lose, strand or duplicate work."""
+
+    def two_projects(self):
+        gone = self.tmp / "code" / "gone"  # protected, then deleted without `nodehop off`
+        self.cfg.projects["gone"] = Project(name="gone", path=str(gone), module="command", command="true")
+        return self.hop()
+
+    def test_a_project_that_cannot_be_copied_does_not_silence_the_heartbeat(self):
+        hop = self.two_projects()
+        with self.assertRaises(RuntimeError) as failure:
+            hop.sync("macmini")
+        self.assertIn("gone", str(failure.exception))
+        self.assertNotIn("app (", str(failure.exception))
+        self.assertEqual(len(self.runner.find(["rsync"])), 2)  # app was copied all the same
+        beat = [c[-1] for c in self.runner.find(["ssh"]) if " heartbeat " in c[-1]][-1]
+        metas = json.loads(shlex.split(beat.split("; ", 1)[1])[-1])
+        self.assertTrue(metas["app"]["copied"])
+        self.assertFalse(metas["gone"]["copied"])
+        self.assertIn("copied_at", hop.state.get("app"))
+        self.assertNotIn("copied_at", hop.state.get("gone"))
+        hop.sync("macmini")  # 30 s later: a plain heartbeat, no error
+
+    def test_rsync_failure_on_one_project_still_beats(self):
+        hop = self.hop()
+        self.runner.fail_rsync = True
+        with self.assertRaises(RuntimeError):
+            hop.sync("macmini")
+        self.assertTrue(any(" heartbeat " in c[-1] for c in self.runner.find(["ssh"])))
+
+    def test_dotted_names_get_the_session_name_tmux_really_uses(self):
+        from nodehop.modules.base import Module
+
+        site = Project(name="example.com", path=str(self.proj))
+        self.assertEqual(Module.session(site), "nh-example_com")
+        self.cfg.projects = {"example.com": site}
+        hop = self.hop()
+        hop.start("example.com")
+        self.assertEqual(self.runner.sessions, {"nh-example_com"})
+        self.assertTrue(hop.stop("example.com"))
+        self.assertEqual(self.runner.sessions, set())
+
+    def test_names_that_would_share_a_session_or_escape_a_folder_are_refused(self):
+        self.cfg.add_project("my.site", "/Users/a/my.site")
+        with self.assertRaises(ConfigError):
+            self.cfg.add_project("my_site", "/Users/a/my_site")
+        for bad in ("", "..", "a/b", "-x"):
+            with self.assertRaises(ConfigError):
+                self.cfg.add_project(bad, "/Users/a/x")
+        with self.assertRaises(ConfigError):
+            self.hop("macmini").prepare("../x", "claude-code", "/Users/a/x", "/Users/a")
+
+    def test_remote_paths_are_quoted_the_way_every_rsync_understands(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("RSYNC_OLD_ARGS", None)
+            self.runner.remote_path = "/Users/alice/My Code/été"
+            self.hop().handoff(["app"], "macmini")
+            self.assertEqual(os.environ.get("RSYNC_OLD_ARGS"), "1")  # rsync >= 3.2.4 would keep the quotes
+        self.assertEqual(self.runner.find(["rsync"])[0][-1], "mac-mini:'/Users/alice/My Code/été/'")
+
+    def test_first_copy_keeps_what_the_folder_already_held(self):
+        self.cfg.workspace = str(self.tmp / "ws")
+        there = self.tmp / "ws" / "fresh"
+        there.mkdir(parents=True)
+        (there / "unpushed.txt").write_text("only on the mini")
+        where = self.hop("macmini").prepare("fresh", "claude-code", "/Users/a/fresh", "/Users/a")
+        self.assertEqual((Path(where["backup"]) / "project" / "unpushed.txt").read_text(), "only on the mini")
+        again = self.hop("macmini").prepare("fresh", "claude-code", "/Users/a/fresh", "/Users/a")
+        self.assertNotIn("backup", again)  # known now: later copies are the normal flow
+        empty = self.hop("macmini").prepare("other", "claude-code", "/Users/a/other", "/Users/a")
+        self.assertNotIn("backup", empty)
+
+    def test_backups_of_similar_names_are_left_alone(self):
+        hop = self.hop()
+        self.cfg.backups_keep = 1
+        backups = self.tmp / "nh" / "backups"
+        for other in ("app-web-20260101-000000", "app-from-macmini-20260101-000000"):
+            (backups / other).mkdir(parents=True)
+        hop.backup("app", "one")
+        hop.backup("app", "two")
+        left = sorted(p.name for p in backups.iterdir())
+        self.assertEqual(len(left), 3)
+        self.assertIn("app-web-20260101-000000", left)
+        self.assertIn("app-from-macmini-20260101-000000", left)
+
+    def lost_answer(self):
+        """`receive` worked over there, but its answer never came back."""
+        where = {"path": str(self.proj), "inbox": self.runner.remote_inbox, "owner": "macmini"}
+        self.runner.answers += [(" receive ", 255, ""), (" prepare ", 0, json.dumps(where) + "\n")]
+
+    def test_a_lost_answer_is_not_a_failed_handoff(self):
+        self.runner.sessions.add("nh-app")
+        self.lost_answer()
+        hop = self.hop()
+        self.assertEqual(hop.handoff(["app"], "macmini"), ["app"])
+        self.assertEqual(hop.owner("app"), "macmini")
+        self.assertNotIn("nh-app", self.runner.sessions)  # no second agent here
+        self.assertEqual(sum(" receive " in c[-1] for c in self.runner.find(["ssh"])), 1)  # not sent twice
+
+    def test_a_refusal_from_the_other_machine_is_still_a_failed_handoff(self):
+        self.runner.sessions.add("nh-app")
+        self.lost_answer()
+        self.runner.answers[-2] = (" receive ", 1, "")  # it answered: no
+        hop = self.hop()
+        self.assertEqual(hop.handoff(["app"], "macmini"), [])
+        self.assertEqual(hop.owner("app"), "macbook")
+        self.assertIn("nh-app", self.runner.sessions)  # restarted here, as before
+
+    def test_a_handoff_that_went_through_at_sleep_is_pulled_back_on_wake(self):
+        self.runner.sessions.add("nh-app")
+        hop = self.hop()
+        self.runner.fail_rsync = True
+        hop.on_sleep()
+        self.assertTrue(hop.state.get("app")["paused_for_sleep"])
+        self.runner.fail_rsync = False
+        self.lost_answer()
+        meta = {"path": str(self.proj), "session_id": "abc-123", "was_running": True, "was_busy": True}
+        self.runner.answers.append((" release app ", 0, json.dumps(meta) + "\n"))
+        self.assertEqual(hop.on_wake(attempts=1, wait=0), ["app"])
+        self.assertTrue(any(" release app " in c[-1] for c in self.runner.find(["ssh"])))  # taken back, not restarted over it
+        self.assertEqual(hop.owner("app"), "macbook")
+        self.assertFalse(hop.state.get("app")["paused_for_sleep"])
+
+    def test_a_fallback_is_settled_once_by_two_processes(self):
+        claim = (" claims ", 0, json.dumps({"app": {"owner": "macmini", "reason": "failover"}}) + "\n")
+        self.runner.answers.append(claim)
+        first, second = self.hop(), self.hop()  # on-wake and the 30 s sync, each with its own view
+        # The first one has decided "the server's version wins" and is pulling it back.
+        first._record("app", owner="macmini", origin="macbook", reason="failover")
+        self.assertEqual(second.owner("app"), "macbook")  # what the second one read before that
+        self.assertEqual(second.reconcile("macmini"), [])  # it looks again before acting
+        self.assertFalse((self.tmp / "nh" / "backups").exists())  # no backup of a half-copied tree
+        self.assertFalse(any(" release " in c[-1] or " pause " in c[-1] for c in self.runner.find(["ssh"])))
+
+    def test_merge_brief_names_the_right_conversation_folder(self):
+        self.assertIn("/b/codex", NodeHop.conflict_brief("app", "macmini", None, "/b", ["codex"]))
+        self.assertNotIn("conversation", NodeHop.conflict_brief("app", "macmini", None, "/b", []))
+
+
 class SleepTests(Base):
     def test_on_sleep_only_on_primary(self):
         self.assertEqual(self.hop().on_sleep(), ["app"])
@@ -679,7 +818,10 @@ class OnboardTests(Base):
         self.cfg.projects["app"].active = False
         self.assertEqual(self.plan(checks=ok)["next"]["id"], "projects")
         self.cfg.projects["app"].active = True
-        self.assertEqual(self.plan(checks=ok)["next"]["id"], "unattended")
+        step = self.plan(checks=ok)["next"]
+        self.assertEqual(step["id"], "unattended")
+        remote = next(q for q in step["questions"] if q["id"] == "remote")
+        self.assertEqual(remote["default"], "no")  # Remote Control stays off unless the person says yes
         self.cfg.unattended = "acceptEdits"
         done = self.plan(checks=ok)
         self.assertTrue(done["complete"])
@@ -965,6 +1107,24 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(cli.main(["off", str(proj / "sub" / "..")]), 0)
             self.assertFalse(Config.load().project("proj").active)
             self.assertEqual(cli.main(["off", "/nowhere"]), 1)
+
+    def test_two_folders_with_the_same_name_stay_two_projects(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"NODEHOP_HOME": d}):
+            first, second = Path(d) / "clientA" / "api", Path(d) / "clientB" / "api"
+            first.mkdir(parents=True)
+            second.mkdir(parents=True)
+            cli.main(["init", "--name", "mini"])
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(cli.main(["on", str(first)]), 0)
+                self.assertEqual(cli.main(["on", str(second)]), 1)
+                self.assertIn("--name", err.getvalue())
+                self.assertEqual(Config.load().project("api").path, str(first.resolve()))
+                self.assertEqual(cli.main(["project", "add", str(second)]), 1)
+                self.assertEqual(cli.main(["on", str(second), "--name", "api-b"]), 0)
+                self.assertEqual(cli.main(["on", str(first)]), 0)  # the same folder again: fine
+            cfg = Config.load()
+            self.assertEqual(cfg.project("api").path, str(first.resolve()))
+            self.assertEqual(cfg.project("api-b").path, str(second.resolve()))
 
     def test_refuses_home_as_project(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"NODEHOP_HOME": d}):

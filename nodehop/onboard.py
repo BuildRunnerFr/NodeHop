@@ -152,7 +152,7 @@ def plan(runner: Runner, cfg: Optional[Config] = None, checks: Optional[List[dic
                     {"value": "acceptEdits", "label": "Accept file edits only: anything else waits for you"},
                     {"value": "default", "label": "Ask as usual: the agent waits for you"}]),
                 _q("remote", "Also make NodeHop's Claude Code sessions visible in the Claude app (Remote Control), "
-                             "to follow them and answer from your phone?", "yes",
+                             "to follow them and answer from your phone?", "no",
                    [{"value": "yes", "label": "Yes"}, {"value": "no", "label": "No"}]),
             ],
             "command": "nodehop config set unattended {mode} && nodehop config set remote_control {remote_bool}",
