@@ -18,6 +18,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
+<p align="center">
+  <img src="docs/demo.gif" width="860" alt="Animation: an agent and a training run are working on a MacBook. The lid closes, NodeHop moves the project, the conversation and the checkpoint to an always-on Mac mini, where both resume. The lid opens and the laptop takes them back, same conversation, training resumed from its checkpoint.">
+</p>
+
 ---
 
 NodeHop hands running work from your laptop to an always-on machine, and back.
