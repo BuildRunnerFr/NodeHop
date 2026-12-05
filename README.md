@@ -26,15 +26,12 @@ session is stopped, copied to your Mac mini or Linux box, and resumed there with
 the same conversation. Open the lid: your laptop takes it back. Training jobs work the
 same way, resuming from their last checkpoint at the other machine's pace.
 
-```
- laptop (primary)                              always-on machine (server)
- ────────────────                              ──────────────────────────
- lid closes ─► stop the agent
-               copy project + conversation ──────► resume it, same conversation
- lid opens  ─► ask the server to stop
-               copy everything back ◄─────────────
-               resume it here
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/handoff-dark.svg">
+    <img src="docs/handoff-light.svg" width="860" alt="When the lid closes, the laptop stops the agent, copies the project and conversation to the always-on machine and resumes it there; when the lid opens, everything comes back. Every 30 s a heartbeat, every 5 min a copy; if the laptop is silent for 2 min, the server resumes from the last copy.">
+  </picture>
+</p>
 
 ## Highlights
 
