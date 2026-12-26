@@ -17,6 +17,8 @@ All notable changes to NodeHop. The format follows
   and its `WHY.txt` says where it comes from. Earlier versions named these folders
   `<project>-from-<machine>-<date>`; the ones left in `~/.config/nodehop/backups/`
   can be deleted by hand.
+- Pairing tokens are checked more closely: a machine name, user or host that is not
+  one line of plain text is refused with a clear message.
 
 ## [0.2.1] — 2026-12-05
 

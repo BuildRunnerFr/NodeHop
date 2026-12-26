@@ -1313,6 +1313,21 @@ class PairingTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             pairing.parse_token(broken)
 
+    def test_token_values_are_checked(self):
+        def parse(**changes):
+            info = {"name": "macmini", "user": "alice", "hosts": ["mac-mini.local"], "key": "ssh-ed25519 AAAA", **changes}
+            return pairing.parse_token("nodehop1:" + base64.urlsafe_b64encode(json.dumps(info).encode()).decode())
+
+        self.assertEqual(parse(name="Mac mini", user="alice.b")["name"], "Mac mini")
+        hosts = ["mac-mini.tailnet.ts.net", "100.64.0.1", "fd7a::1"]
+        self.assertEqual(parse(hosts=hosts)["hosts"], hosts)
+        refused = [{"user": "a b"}, {"hosts": ["a b"]}]
+        for value in ("-x", "a\nb", 5):
+            refused += [{"name": value}, {"user": value}, {"hosts": ["mac-mini.local", value]}]
+        for changes in refused:
+            with self.subTest(changes), self.assertRaisesRegex(ConfigError, "damaged token: .* cannot be a "):
+                parse(**changes)
+
     def test_authorize_is_idempotent_and_keeps_other_keys(self):
         self.auth.parent.mkdir()
         self.auth.write_text("ssh-rsa MINE me@laptop\n")
