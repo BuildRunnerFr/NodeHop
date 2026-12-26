@@ -29,7 +29,7 @@ TOOL_FIXES = {
     "tmux": "macOS: `brew install tmux`; Linux: `sudo apt install -y tmux` (or dnf/pacman)",
     "claude": "install Claude Code (https://claude.com/claude-code) and log in once with `claude`",
     "codex": "install Codex (https://developers.openai.com/codex/cli) and sign in with `codex login`",
-    "nodehop": "install NodeHop where SSH can find it: `pipx install <path-to-repo>` (lands in ~/.local/bin), or `nodehop deploy` from the primary",
+    "nodehop": "install NodeHop where SSH can find it: `pipx install nodehop` (lands in ~/.local/bin), or `nodehop deploy` from the primary",
 }
 
 
