@@ -25,10 +25,15 @@
 ---
 
 NodeHop hands running work from your laptop to an always-on machine, and back.
-Close the lid while Claude Code or Codex is in the middle of a task: the
+Close the lid while an agent started with NodeHop is in the middle of a task: the
 session is stopped, copied to your Mac mini or Linux box, and resumed there with
 the same conversation. Open the lid: your laptop takes it back. Training jobs work the
 same way, resuming from their last checkpoint at the other machine's pace.
+
+> **Status: alpha.** Only what you start with `nodehop start` moves, not a session
+> opened in the Claude app, an editor or another terminal. Tried for real between a
+> MacBook and a Mac mini, and with an Ubuntu virtual machine. Codex support is
+> experimental: no full handoff between two real machines yet.
 
 <p align="center">
   <picture>
@@ -39,9 +44,9 @@ same way, resuming from their last checkpoint at the other machine's pace.
 
 ## Highlights
 
-- **Your agents never stop** — Claude Code and Codex sessions (conversation
-  included) and long commands such as training jobs move between machines and
-  resume.
+- **Your agents never stop** — Claude Code and Codex (experimental) sessions,
+  conversation included, and long commands such as training jobs move between
+  machines and resume.
 - **Set up by an agent, from one machine** — it asks you a few questions and
   installs NodeHop on the other machine over SSH. No agent needed over there.
 - **The laptop needs no SSH server** — it pushes work when it sleeps and pulls it
@@ -59,13 +64,13 @@ same way, resuming from their last checkpoint at the other machine's pace.
 
 ## Before you start
 
-NodeHop does almost everything itself. You only prepare three things, once,
+NodeHop does almost everything itself. You only prepare four things, once,
 on **both machines**:
 
 1. **Your agent, installed and signed in.** NodeHop is built for Claude Code
-   first, and Codex works the same way: use either, or both. Install it on each
-   machine, sign in with your account, and open it once (`claude`, then its
-   first screens). NodeHop never moves your login from one machine to the other.
+   first; Codex support is experimental. Install your agent on each machine, sign
+   in with your account, and open it once (`claude`, then its first screens).
+   NodeHop never moves your login from one machine to the other.
 2. **SSH on the always-on machine.** macOS: System Settings › General › Sharing ›
    Remote Login. Linux: `sudo apt install -y openssh-server`. The laptop needs no
    SSH server. When asked, you type that machine's password once into
@@ -73,6 +78,9 @@ on **both machines**:
 3. **[Tailscale](https://tailscale.com) on both machines**, signed in to the
    same account, so they find each other at home and away (recommended; a
    local network works too).
+4. **`tmux` on both machines.** macOS: `brew install tmux`, with
+   [Homebrew](https://brew.sh), which NodeHop also uses to install SleepWatcher on
+   the laptop. Linux: `sudo apt install -y tmux rsync`.
 
 That's all. Installing NodeHop on the other machine, pairing both machines and
 hooking into sleep and wake are done for you.
@@ -93,7 +101,8 @@ that needs `sudo`. Details for agents: [AGENT_SETUP.md](AGENT_SETUP.md).
 
 ### By hand
 
-NodeHop is on [PyPI](https://pypi.org/project/nodehop/):
+NodeHop is on [PyPI](https://pypi.org/project/nodehop/). With `pipx`
+(`brew install pipx`, or `sudo apt install -y pipx` on Linux):
 
 ```sh
 pipx install nodehop
@@ -209,8 +218,8 @@ last complete copy (at most `presync_seconds` old).
 made identical to the sender's. If two agents ever worked in parallel, NodeHop
 asks you which version to keep and saves the other.
 
-**Which agents?** Claude Code (the main target) and Codex, each with its
-conversation, as long as it is signed in on both machines; anything
+**Which agents?** Claude Code (the main target) and Codex (experimental), each
+with its conversation, as long as it is signed in on both machines; anything
 else as a plain command (`nodehop on --command "…"`), restarted on the other
 machine. Adding another agent is one module: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
