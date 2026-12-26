@@ -12,6 +12,11 @@ All notable changes to NodeHop. The format follows
   (`example.com`): it still looked for the session name used before 0.2.1.
 - A plain command that had failed still ended with `command finished (exit 0)`: the
   line now shows the command's own exit code.
+- The other machine's version, fetched when a conflict is settled with "keep both",
+  stayed on disk for ever: it now counts in `backups_keep` like every other backup,
+  and its `WHY.txt` says where it comes from. Earlier versions named these folders
+  `<project>-from-<machine>-<date>`; the ones left in `~/.config/nodehop/backups/`
+  can be deleted by hand.
 
 ## [0.2.1] — 2026-12-05
 

@@ -450,6 +450,25 @@ class ReconcileTests(Base):
         left = sorted(p.name for p in (self.tmp / "nh" / "backups").glob("app-*"))
         self.assertEqual(left, sorted(p.name for p in made[-2:]))
 
+    def test_versions_fetched_for_a_merge_do_not_pile_up(self):
+        hop = self.conflicted()
+        self.cfg.backups_keep = 2
+        made = [hop.backup("app", "oldest"), hop.backup("app", "old")]
+        for i, dest in enumerate(made):
+            os.utime(dest, (time.time() - 100 + i, time.time() - 100 + i))
+        meta = {"path": "/Users/alice/code/my.app", "session_id": "abc-123",
+                "claude_dir": "/Users/alice/.claude/projects/x", "was_running": False}
+        self.runner.answers.insert(0, (" release app ", 0, json.dumps(meta) + "\n"))
+        with mock.patch("nodehop.transport.SSHTransport.pull_dir",
+                        side_effect=lambda remote, local, **options: local.mkdir(parents=True)):
+            other = Path(hop.resolve("app", "merge")["other_version"])
+        self.assertEqual(set((self.tmp / "nh" / "backups").iterdir()), {made[1], other})
+        self.assertIn("macmini", (other / "WHY.txt").read_text())
+        for i in (1, 2):  # and it makes room in turn
+            dest = hop.backup("app", "newer")
+            os.utime(dest, (time.time() + i, time.time() + i))
+        self.assertFalse(other.exists())
+
     def test_remote_control_and_auto_mode(self):
         from nodehop.modules.claude_code import ClaudeCodeModule
 
