@@ -1364,6 +1364,12 @@ class DoctorTests(Base):
         self.assertIn("run `claude` once", first["claude-first-run"]["fix"])
         self.assertEqual(second["claude-first-run"]["status"], "ok")
 
+    def test_missing_nodehop_is_installed_from_pypi(self):
+        with mock.patch("shutil.which", return_value=None):
+            checks = {c["id"]: c for c in doctor.run_checks(self.cfg, self.runner, probe=lambda h: True, peers=False)}
+        self.assertEqual(checks["tool:nodehop"]["status"], "fail")
+        self.assertIn("`pipx install nodehop`", checks["tool:nodehop"]["fix"])
+
     def test_no_config(self):
         checks = doctor.run_checks(None, self.runner, probe=lambda h: True)
         self.assertEqual(checks[1]["id"], "config")
