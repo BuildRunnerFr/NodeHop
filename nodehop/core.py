@@ -489,11 +489,7 @@ class NodeHop:
     def backup(self, name: str, why: str) -> Optional[Path]:
         """Keep this machine's copy of a project (files + conversation) before it is overwritten."""
         project = self.config.project(name)
-        dest = home_dir() / "backups" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}"
-        n = 2
-        while dest.exists():  # two backups in the same second
-            dest = dest.with_name(f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{n}")
-            n += 1
+        dest = self._backup_folder(name)
         if self.runner.dry_run:
             self.runner.log(f"[dry-run] would back up {name} to {dest}")
             return dest
@@ -505,9 +501,23 @@ class NodeHop:
         for label, local in module.payload(project, module.snapshot(project)):
             if Path(local).is_dir():
                 shutil.copytree(local, dest / label)
+        self.runner.log(f"{name}: kept a copy of this machine's version in {dest}")
+        self._finish_backup(name, dest, why)
+        return dest
+
+    def _backup_folder(self, name: str) -> Path:
+        """Where to set aside one more version of a project (the folder does not exist yet)."""
+        dest = home_dir() / "backups" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}"
+        n = 2
+        while dest.exists():  # two backups in the same second
+            dest = dest.with_name(f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{n}")
+            n += 1
+        return dest
+
+    def _finish_backup(self, name: str, dest: Path, why: str) -> None:
+        """Note why this version was set aside, then drop the project's oldest ones."""
         (dest / "WHY.txt").parent.mkdir(parents=True, exist_ok=True)
         (dest / "WHY.txt").write_text(why + "\n")
-        self.runner.log(f"{name}: kept a copy of this machine's version in {dest}")
         # Backups hold full copies of the project (secrets included): do not let them pile up.
         # (Only this project's: "app-*" would also match the backups of "app-web".)
         mine = re.compile(re.escape(name) + r"-\d{8}-\d{6}(-\d+)?")
@@ -516,7 +526,6 @@ class NodeHop:
         keep_others = max(0, self.config.backups_keep - 1)
         for stale in others[:len(others) - keep_others]:
             shutil.rmtree(stale, ignore_errors=True)
-        return dest
 
     def ask_person(self, name: str) -> None:
         """Show the conflict window on this desktop (falls back to a plain notification)."""
@@ -568,12 +577,14 @@ class NodeHop:
         if keep in ("here", "merge"):
             if keep == "merge":
                 # Fetch the other version next to the project before the server sets it aside.
-                there = home_dir() / "backups" / f"{name}-from-{peer}-{time.strftime('%Y%m%d-%H%M%S')}"
+                there = self._backup_folder(name)
                 meta = json.loads(transport.nodehop("release", name, "--to", self.me, "--json", timeout=120)
                                   .stdout.strip().splitlines()[-1])
                 transport.pull_dir(meta["path"], there / "project", delete=False, excludes=self.config.excludes)
                 for label, remote in module.payload(project, meta):
                     transport.pull_dir(str(remote), there / label, delete=False)
+                self._finish_backup(name, there, f"version on {peer}, set aside: the person kept {self.me}'s "
+                                                 "and briefed it on this one")
                 result["other_version"] = str(there)
             transport.nodehop("abandon", name, "--to", self.me, timeout=120)
             self._record(name, conflict=None, reason="kept")

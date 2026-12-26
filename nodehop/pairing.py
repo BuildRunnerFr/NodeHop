@@ -190,6 +190,12 @@ def parse_token(token: str) -> dict:
     for field in ("name", "user", "hosts", "key"):
         if not info.get(field):
             raise ConfigError(f"damaged token: missing {field}")
+    # These end up in ssh commands and in authorized_keys: one line of plain text each.
+    # Only a machine's name may hold a space ("Mac mini").
+    for field, value in (("name", info["name"]), ("user", info["user"]), *(("host", h) for h in info["hosts"])):
+        if (not isinstance(value, str) or value.startswith("-") or not value.isprintable()
+                or (" " in value and field != "name")):
+            raise ConfigError(f"damaged token: {value!r} cannot be a {field}")
     return info
 
 

@@ -450,6 +450,25 @@ class ReconcileTests(Base):
         left = sorted(p.name for p in (self.tmp / "nh" / "backups").glob("app-*"))
         self.assertEqual(left, sorted(p.name for p in made[-2:]))
 
+    def test_versions_fetched_for_a_merge_do_not_pile_up(self):
+        hop = self.conflicted()
+        self.cfg.backups_keep = 2
+        made = [hop.backup("app", "oldest"), hop.backup("app", "old")]
+        for i, dest in enumerate(made):
+            os.utime(dest, (time.time() - 100 + i, time.time() - 100 + i))
+        meta = {"path": "/Users/alice/code/my.app", "session_id": "abc-123",
+                "claude_dir": "/Users/alice/.claude/projects/x", "was_running": False}
+        self.runner.answers.insert(0, (" release app ", 0, json.dumps(meta) + "\n"))
+        with mock.patch("nodehop.transport.SSHTransport.pull_dir",
+                        side_effect=lambda remote, local, **options: local.mkdir(parents=True)):
+            other = Path(hop.resolve("app", "merge")["other_version"])
+        self.assertEqual(set((self.tmp / "nh" / "backups").iterdir()), {made[1], other})
+        self.assertIn("macmini", (other / "WHY.txt").read_text())
+        for i in (1, 2):  # and it makes room in turn
+            dest = hop.backup("app", "newer")
+            os.utime(dest, (time.time() + i, time.time() + i))
+        self.assertFalse(other.exists())
+
     def test_remote_control_and_auto_mode(self):
         from nodehop.modules.claude_code import ClaudeCodeModule
 
@@ -572,6 +591,13 @@ class ReviewFixTests(Base):
         self.assertEqual(self.runner.sessions, {"nh-example_com"})
         self.assertTrue(hop.stop("example.com"))
         self.assertEqual(self.runner.sessions, set())
+
+    def test_attach_opens_the_session_of_a_dotted_name(self):
+        self.cfg.projects = {"example.com": Project(name="example.com", path=str(self.proj))}
+        self.cfg.save()
+        with mock.patch("os.execvp", side_effect=SystemExit) as tmux, self.assertRaises(SystemExit):
+            cli.main(["attach", "example.com"])
+        self.assertEqual(tmux.call_args[0][1][-2:], ["-t", "=nh-example_com"])
 
     def test_names_that_would_share_a_session_or_escape_a_folder_are_refused(self):
         self.cfg.add_project("my.site", "/Users/a/my.site")
@@ -756,6 +782,16 @@ class CommandModuleTests(Base):
         self.assertIn("NODEHOP_MACHINE=macbook", new)
         self.assertTrue(any(a.startswith("PYTHONPATH=") for a in new))
         self.assertIn(".venv/bin/python train.py", new[-1])
+
+    def test_the_last_line_shows_the_real_exit_code(self):
+        project = self.cfg.project("app")
+        module = self.hop().module(project)
+        for command, code in (("true", 0), ("false", 1), ("(exit 3)", 3)):
+            project.command = command
+            sh, c, line = module.command(project, {}, resume=False)
+            line = line.replace("; exec sleep 86400", "")  # what keeps the pane open
+            shown = subprocess.run([sh, c, line], capture_output=True, text=True, timeout=10).stdout
+            self.assertIn(f"[nodehop] command finished (exit {code})", shown)
 
     def test_stop_is_one_ctrl_c_then_waits_for_the_checkpoint(self):
         self.runner.sessions.add("nh-app")
@@ -1276,6 +1312,21 @@ class PairingTests(unittest.TestCase):
         broken = "nodehop1:" + base64.urlsafe_b64encode(b'{"name":"x"}').decode()
         with self.assertRaises(ConfigError):
             pairing.parse_token(broken)
+
+    def test_token_values_are_checked(self):
+        def parse(**changes):
+            info = {"name": "macmini", "user": "alice", "hosts": ["mac-mini.local"], "key": "ssh-ed25519 AAAA", **changes}
+            return pairing.parse_token("nodehop1:" + base64.urlsafe_b64encode(json.dumps(info).encode()).decode())
+
+        self.assertEqual(parse(name="Mac mini", user="alice.b")["name"], "Mac mini")
+        hosts = ["mac-mini.tailnet.ts.net", "100.64.0.1", "fd7a::1"]
+        self.assertEqual(parse(hosts=hosts)["hosts"], hosts)
+        refused = [{"user": "a b"}, {"hosts": ["a b"]}]
+        for value in ("-x", "a\nb", 5):
+            refused += [{"name": value}, {"user": value}, {"hosts": ["mac-mini.local", value]}]
+        for changes in refused:
+            with self.subTest(changes), self.assertRaisesRegex(ConfigError, "damaged token: .* cannot be a "):
+                parse(**changes)
 
     def test_authorize_is_idempotent_and_keeps_other_keys(self):
         self.auth.parent.mkdir()

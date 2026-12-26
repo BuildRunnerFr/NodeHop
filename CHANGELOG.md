@@ -4,6 +4,22 @@ All notable changes to NodeHop. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `nodehop attach` could not open a project whose name holds a dot or a colon
+  (`example.com`): it still looked for the session name used before 0.2.1.
+- A plain command that had failed still ended with `command finished (exit 0)`: the
+  line now shows the command's own exit code.
+- The other machine's version, fetched when a conflict is settled with "keep both",
+  stayed on disk for ever: it now counts in `backups_keep` like every other backup,
+  and its `WHY.txt` says where it comes from. Earlier versions named these folders
+  `<project>-from-<machine>-<date>`; the ones left in `~/.config/nodehop/backups/`
+  can be deleted by hand.
+- Pairing tokens are checked more closely: a machine name, user or host that is not
+  one line of plain text is refused with a clear message.
+
 ## [0.2.1] — 2026-12-05
 
 Bugs found in a review before the public launch, and packaging.
@@ -141,5 +157,6 @@ PyTorch training job.
 - First version: hand off Claude Code sessions from a MacBook to a Mac mini when
   the lid closes, and back.
 
+[Unreleased]: https://github.com/BuildRunnerFr/NodeHop/compare/v0.2.1...HEAD
 [0.2.1]: https://github.com/BuildRunnerFr/NodeHop/releases/tag/v0.2.1
 [0.2.0]: https://github.com/BuildRunnerFr/NodeHop/releases/tag/v0.2.0

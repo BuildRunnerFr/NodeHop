@@ -34,7 +34,7 @@ class CommandModule(Module):
         if not project.command:
             raise RuntimeError(f"{project.name}: no command set (nodehop on --command '...')")
         # The pane stays open after the command ends, so its last lines can still be read.
-        return ["sh", "-c", f"{project.command}; echo; echo '[nodehop] command finished (exit '$?')'; exec sleep 86400"]
+        return ["sh", "-c", f'{project.command}; code=$?; echo; echo "[nodehop] command finished (exit $code)"; exec sleep 86400']
 
     def environment(self, project: Project, meta: dict, resume: bool) -> dict:
         env = super().environment(project, meta, resume)
