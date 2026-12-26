@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" width="112" alt="NodeHop logo">
+  <img src="https://raw.githubusercontent.com/BuildRunnerFr/NodeHop/main/docs/logo.png" width="112" alt="NodeHop logo">
 </p>
 
 <h1 align="center">NodeHop</h1>
@@ -15,11 +15,11 @@
   <img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="Python 3.9+">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey" alt="macOS | Linux">
   <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="No dependencies">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
+  <a href="https://github.com/BuildRunnerFr/NodeHop/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" width="860" alt="Animation: an agent and a training run are working on a MacBook. The lid closes, NodeHop moves the project, the conversation and the checkpoint to an always-on Mac mini, where both resume. The lid opens and the laptop takes them back, same conversation, training resumed from its checkpoint.">
+  <img src="https://raw.githubusercontent.com/BuildRunnerFr/NodeHop/main/docs/demo.gif" width="860" alt="Animation: an agent and a training run are working on a MacBook. The lid closes, NodeHop moves the project, the conversation and the checkpoint to an always-on Mac mini, where both resume. The lid opens and the laptop takes them back, same conversation, training resumed from its checkpoint.">
 </p>
 
 ---
@@ -37,8 +37,8 @@ same way, resuming from their last checkpoint at the other machine's pace.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/handoff-dark.svg">
-    <img src="docs/handoff-light.svg" width="860" alt="When the lid closes, the laptop stops the agent, copies the project and conversation to the always-on machine and resumes it there; when the lid opens, everything comes back. Every 30 s a heartbeat, every 5 min a copy; if the laptop is silent for 2 min, the server resumes from the last copy.">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BuildRunnerFr/NodeHop/main/docs/handoff-dark.svg">
+    <img src="https://raw.githubusercontent.com/BuildRunnerFr/NodeHop/main/docs/handoff-light.svg" width="860" alt="When the lid closes, the laptop stops the agent, copies the project and conversation to the always-on machine and resumes it there; when the lid opens, everything comes back. Every 30 s a heartbeat, every 5 min a copy; if the laptop is silent for 2 min, the server resumes from the last copy.">
   </picture>
 </p>
 
@@ -97,7 +97,7 @@ It installs NodeHop, asks you whether this is the laptop or the always-on
 machine, which machine is the other one (your Tailscale machines are offered),
 and which project to protect, then sets up both machines. All you may have to
 do: type the other machine's password once into `ssh-copy-id`, and run anything
-that needs `sudo`. Details for agents: [AGENT_SETUP.md](AGENT_SETUP.md).
+that needs `sudo`. Details for agents: [AGENT_SETUP.md](https://github.com/BuildRunnerFr/NodeHop/blob/main/AGENT_SETUP.md).
 
 ### By hand
 
@@ -143,7 +143,7 @@ saves a checkpoint and exits cleanly when NodeHop stops it, resumes from it on
 the other machine, and picks a micro-batch that fits that machine's memory —
 gradient accumulation keeps the effective batch, and so the training, identical.
 A 40,000-step run moved between a MacBook (128 × 4) and a Mac mini (64 × 8)
-with the same loss curve. See [examples/train_relay.py](examples/train_relay.py).
+with the same loss curve. See [examples/train_relay.py](https://github.com/BuildRunnerFr/NodeHop/blob/main/examples/train_relay.py).
 
 ## How it works
 
@@ -203,7 +203,7 @@ power: NodeHop finishes before macOS goes to sleep (a few seconds, within a
 
 **What does NodeHop do with my passwords?** Nothing: it never asks for, types or
 stores one, and agents' logins never leave their machine. It uses its own SSH
-key, restricted on the server; see [SECURITY.md](SECURITY.md).
+key, restricted on the server; see [SECURITY.md](https://github.com/BuildRunnerFr/NodeHop/blob/main/SECURITY.md).
 
 **What if the resumed agent needs a permission with nobody there?** Set
 `unattended` to `auto` (the onboarding suggests it): Claude Code's auto mode
@@ -221,7 +221,7 @@ asks you which version to keep and saves the other.
 **Which agents?** Claude Code (the main target) and Codex (experimental), each
 with its conversation, as long as it is signed in on both machines; anything
 else as a plain command (`nodehop on --command "…"`), restarted on the other
-machine. Adding another agent is one module: see [CONTRIBUTING.md](CONTRIBUTING.md).
+machine. Adding another agent is one module: see [CONTRIBUTING.md](https://github.com/BuildRunnerFr/NodeHop/blob/main/CONTRIBUTING.md).
 
 **Does it rely on agents' internals?** Yes: session files (`~/.claude/projects`,
 `~/.codex/sessions`) are not public APIs and may change. NodeHop keeps each
@@ -238,10 +238,10 @@ the program itself. Your projects, your agents and their conversations stay.
 
 ## Contributing
 
-Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md)
-and the design notes in [CLAUDE.md](CLAUDE.md). Changes are listed in
-[CHANGELOG.md](CHANGELOG.md).
+Issues and pull requests are welcome: see [CONTRIBUTING.md](https://github.com/BuildRunnerFr/NodeHop/blob/main/CONTRIBUTING.md)
+and the design notes in [CLAUDE.md](https://github.com/BuildRunnerFr/NodeHop/blob/main/CLAUDE.md). Changes are listed in
+[CHANGELOG.md](https://github.com/BuildRunnerFr/NodeHop/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/BuildRunnerFr/NodeHop/blob/main/LICENSE)
