@@ -10,6 +10,8 @@ All notable changes to NodeHop. The format follows
 
 - `nodehop attach` could not open a project whose name holds a dot or a colon
   (`example.com`): it still looked for the session name used before 0.2.1.
+- A plain command that had failed still ended with `command finished (exit 0)`: the
+  line now shows the command's own exit code.
 
 ## [0.2.1] — 2026-12-05
 

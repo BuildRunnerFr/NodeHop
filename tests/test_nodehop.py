@@ -764,6 +764,16 @@ class CommandModuleTests(Base):
         self.assertTrue(any(a.startswith("PYTHONPATH=") for a in new))
         self.assertIn(".venv/bin/python train.py", new[-1])
 
+    def test_the_last_line_shows_the_real_exit_code(self):
+        project = self.cfg.project("app")
+        module = self.hop().module(project)
+        for command, code in (("true", 0), ("false", 1), ("(exit 3)", 3)):
+            project.command = command
+            sh, c, line = module.command(project, {}, resume=False)
+            line = line.replace("; exec sleep 86400", "")  # what keeps the pane open
+            shown = subprocess.run([sh, c, line], capture_output=True, text=True, timeout=10).stdout
+            self.assertIn(f"[nodehop] command finished (exit {code})", shown)
+
     def test_stop_is_one_ctrl_c_then_waits_for_the_checkpoint(self):
         self.runner.sessions.add("nh-app")
         self.runner.pane = "[train] step 100"  # still running
