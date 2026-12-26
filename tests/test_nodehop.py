@@ -573,6 +573,13 @@ class ReviewFixTests(Base):
         self.assertTrue(hop.stop("example.com"))
         self.assertEqual(self.runner.sessions, set())
 
+    def test_attach_opens_the_session_of_a_dotted_name(self):
+        self.cfg.projects = {"example.com": Project(name="example.com", path=str(self.proj))}
+        self.cfg.save()
+        with mock.patch("os.execvp", side_effect=SystemExit) as tmux, self.assertRaises(SystemExit):
+            cli.main(["attach", "example.com"])
+        self.assertEqual(tmux.call_args[0][1][-2:], ["-t", "=nh-example_com"])
+
     def test_names_that_would_share_a_session_or_escape_a_folder_are_refused(self):
         self.cfg.add_project("my.site", "/Users/a/my.site")
         with self.assertRaises(ConfigError):

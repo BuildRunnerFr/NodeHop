@@ -712,8 +712,8 @@ def run(argv: Optional[List[str]] = None) -> int:
         print(f"attach with: nodehop attach {args.project}")
         return 0
     if c == "attach":
-        session = f"nh-{cfg.project(args.project).name}"
-        os.execvp("tmux", tmux_argv("attach", "-t", f"={session}"))
+        project = cfg.project(args.project)
+        os.execvp("tmux", tmux_argv("attach", "-t", f"={hop.module(project).session(project)}"))
     if c == "stop":
         hop.stop(args.project)
         return 0
